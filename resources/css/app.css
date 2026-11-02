@@ -141,3 +141,20 @@
         @apply bg-background text-foreground;
     }
 }
+
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+    --color-brand: #3758f9;
+    --color-brand-tua: #2237ee;
+    --color-brand-muda: #dae2ff;
+    --color-brand-pudar: #eef1ff;
+    --color-brand-fokus: #b8c6ff;
+}
+
+@layer base {
+    :focus-visible {
+        outline: 3px solid var(--color-brand-fokus);
+        outline-offset: 2px;
+    }
+}

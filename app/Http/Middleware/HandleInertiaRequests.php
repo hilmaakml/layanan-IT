@@ -2,6 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\StatusTiket;
+use App\Models\JadwalPemeliharaan;
+use App\Models\Tiket;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -40,6 +43,14 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $request->user(),
+                'namaUnit' => fn () => $request->user()?->unit?->nama,
+                'lencana' => fn () => $request->user()?->isPetugas() ? [
+                    'tiketBaru' => Tiket::where('status', StatusTiket::Baru)->count(),
+                    'pemeliharaanTerlewat' => JadwalPemeliharaan::where('aktif', true)
+                        ->whereDate('jatuh_tempo_berikutnya', '<', today())
+                        ->count(),
+                        ] : null,
+                'sukses' => fn () => $request->session()->get('sukses'),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
