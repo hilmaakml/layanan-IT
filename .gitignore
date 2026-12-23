@@ -42,4 +42,5 @@ CLAUDE.md
 /boost.json
 /opencode.json
 /opencode.jsonc
-/CONVENTIONS.md
+CONVENTIONS.md
+design_ts.md
