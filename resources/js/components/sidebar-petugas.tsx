@@ -6,6 +6,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Settings,
+    X,
     Ticket,
     Wrench,
     type LucideIcon,
@@ -32,20 +33,20 @@ function ItemMenu({
             href={menu.href}
             title={terlipat ? judul : undefined}
             aria-current={aktif ? 'page' : undefined}
-            className={`relative flex h-11 items-center gap-3 rounded-lg text-[15px] transition-colors ${
-                terlipat ? 'w-[52px] justify-center' : 'px-3'
-            } ${aktif ? 'bg-brand-muda font-semibold text-brand-tua' : 'text-gray-700 hover:bg-gray-100'}`}
+            className={`relative flex h-9 items-center gap-2.5 rounded-sm transition-colors ${
+                terlipat ? 'w-10 justify-center' : 'px-2.5'
+            } ${aktif ? 'bg-gray-100 font-semibold text-gray-900' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'}`}
         >
             <Icon
-                className={`size-5 shrink-0 ${aktif ? 'text-brand' : 'text-gray-600'}`}
+                className={`size-[18px] shrink-0 ${aktif ? 'text-brand' : 'text-gray-500'}`}
             />
             {!terlipat && <span className="flex-1">{menu.label}</span>}
             {!!menu.lencana && (
                 <span
-                    className={`inline-flex items-center justify-center rounded-full border border-amber-200 bg-amber-100 font-semibold text-amber-800 tabular-nums ${
+                    className={`inline-flex items-center justify-center rounded-full bg-gray-200 font-semibold text-gray-700 tabular-nums ${
                         terlipat
-                            ? 'absolute top-0 right-0 h-5 min-w-[22px] px-[5px] text-xs'
-                            : 'h-6 min-w-6 px-2 text-[13px]'
+                            ? 'absolute -top-1 -right-1 h-4 min-w-4 px-1 text-[10px]'
+                            : 'h-5 min-w-5 px-1.5 text-xs'
                     }`}
                 >
                     {menu.lencana}
@@ -58,9 +59,12 @@ function ItemMenu({
 export default function SidebarPetugas({
     terlipat,
     onLipat,
+    seluler = false,
 }: {
     terlipat: boolean;
     onLipat: () => void;
+    /** Laci di layar sempit: tombol lipat berubah jadi tombol tutup. */
+    seluler?: boolean;
 }) {
     const { url, props } = usePage<SharedProps>();
     const { auth, lencana } = props;
@@ -94,13 +98,13 @@ export default function SidebarPetugas({
 
     return (
         <aside
-            className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-gray-200 bg-white py-5 transition-[width] ${
-                terlipat ? 'w-[76px] items-center px-3' : 'w-[290px] px-4'
+            className={`${seluler ? '' : 'sticky top-0'} flex h-screen shrink-0 flex-col border-r border-gray-200 bg-white py-3 transition-[width] ${
+                terlipat ? 'w-16 items-center px-3' : 'w-60 px-3'
             }`}
         >
             {terlipat ? (
                 <>
-                    <div className="flex size-9 items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white">
+                    <div className="flex size-8 items-center justify-center rounded-sm bg-gray-900 text-xs font-semibold text-white">
                         TI
                     </div>
                     <button
@@ -108,37 +112,40 @@ export default function SidebarPetugas({
                         onClick={onLipat}
                         title="Buka bilah samping"
                         aria-label="Buka bilah samping"
-                        className="my-3 flex size-11 cursor-pointer items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-800"
+                        className="my-2 flex size-9 cursor-pointer items-center justify-center rounded-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                     >
-                        <PanelLeftOpen className="size-5" />
+                        <PanelLeftOpen className="size-[18px]" />
                     </button>
                 </>
             ) : (
-                <div className="flex items-start gap-3 pr-1 pb-6 pl-2">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-semibold text-white">
+                <div className="flex items-start gap-2.5 pb-4 pl-1">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-gray-900 text-xs font-semibold text-white">
                         TI
                     </div>
                     <div className="min-w-0 flex-1">
-                        <div className="text-[17px] leading-[22px] font-semibold text-gray-800">
+                        <div className="leading-5 font-semibold text-gray-900">
                             Layanan TI
                         </div>
-                        <div className="text-sm leading-5 text-gray-600">
+                        <div
+                            className="truncate text-xs leading-4 text-gray-500"
+                            title="RS PKU Muhammadiyah Temanggung"
+                        >
                             RS PKU Muhammadiyah Temanggung
                         </div>
                     </div>
                     <button
                         type="button"
                         onClick={onLipat}
-                        title="Lipat bilah samping"
-                        aria-label="Lipat bilah samping"
-                        className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-800"
+                        title={seluler ? 'Tutup menu' : 'Lipat bilah samping'}
+                        aria-label={seluler ? 'Tutup menu' : 'Lipat bilah samping'}
+                        className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                     >
-                        <PanelLeftClose className="size-5" />
+                        {seluler ? <X className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
                     </button>
                 </div>
             )}
 
-            <nav className="flex flex-col gap-1">
+            <nav aria-label="Menu utama" className="flex flex-col gap-0.5">
                 {utama.map((m) => (
                     <ItemMenu
                         key={m.href}
@@ -150,9 +157,9 @@ export default function SidebarPetugas({
             </nav>
 
             <div
-                className={`mt-auto flex flex-col gap-3 ${terlipat ? 'items-center' : ''}`}
+                className={`mt-auto flex flex-col gap-2 ${terlipat ? 'items-center' : ''}`}
             >
-                <div className="border-t border-gray-200 pt-3">
+                <div className="border-t border-gray-200 pt-2">
                     <ItemMenu
                         menu={pengaturan}
                         aktif={aktif(pengaturan.href)}
@@ -160,14 +167,14 @@ export default function SidebarPetugas({
                     />
                 </div>
                 <div
-                    className={`flex items-center gap-3 ${terlipat ? '' : 'pt-2 pr-1 pl-3'}`}
+                    className={`flex items-center gap-2 ${terlipat ? '' : 'pt-1 pl-2.5'}`}
                 >
                     {!terlipat && (
                         <div className="min-w-0 flex-1">
-                            <div className="truncate text-[15px] font-semibold text-gray-800">
+                            <div className="truncate font-semibold text-gray-800">
                                 {auth.user.name}
                             </div>
-                            <div className="text-sm text-gray-600">
+                            <div className="text-xs text-gray-500">
                                 Petugas TI
                             </div>
                         </div>
@@ -178,9 +185,9 @@ export default function SidebarPetugas({
                         as="button"
                         title="Keluar"
                         aria-label="Keluar"
-                        className="flex size-10 cursor-pointer items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-800"
+                        className="flex size-9 cursor-pointer items-center justify-center rounded-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900"
                     >
-                        <LogOut className="size-5" />
+                        <LogOut className="size-[18px]" />
                     </Link>
                 </div>
             </div>

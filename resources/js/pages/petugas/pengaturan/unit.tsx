@@ -1,14 +1,19 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
-import { Isian, kelasInput, PesanSukses, TombolKedua, TombolUtama } from '@/components/form-layanan';
 import PengaturanShell from '@/components/pengaturan-shell';
+import { Input } from '@/components/ui-layanan/input';
+import { Isian } from '@/components/ui-layanan/isian';
+import { KartuDaftar, KartuForm } from '@/components/ui-layanan/kartu';
+import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
+import { PesanSukses } from '@/components/ui-layanan/pesan';
+import { Baris, BarisKosong, IsiTabel, KepalaTabel, Tabel, Td, Th } from '@/components/ui-layanan/tabel';
+import { Tombol } from '@/components/ui-layanan/tombol';
 import type { SharedProps } from '@/types/layanan';
 
 type Unit = { id: number; nama: string; lokasi: string | null; users: { id: number; email: string }[] };
 
 export default function PengaturanUnit({ daftarUnit }: { daftarUnit: Unit[] }) {
     const { sukses } = usePage<SharedProps>().props;
-    const [formTerbuka, setFormTerbuka] = useState(false);
     const [idDiubah, setIdDiubah] = useState<number | null>(null);
     const form = useForm({ nama: '', lokasi: '' });
 
@@ -16,11 +21,12 @@ export default function PengaturanUnit({ daftarUnit }: { daftarUnit: Unit[] }) {
         form.clearErrors();
         form.setData({ nama: unit?.nama ?? '', lokasi: unit?.lokasi ?? '' });
         setIdDiubah(unit?.id ?? null);
-        setFormTerbuka(true);
+        document.getElementById('nama')?.focus();
     };
 
     const tutupForm = () => {
-        setFormTerbuka(false);
+        form.clearErrors();
+        form.setData({ nama: '', lokasi: '' });
         setIdDiubah(null);
     };
 
@@ -39,96 +45,63 @@ export default function PengaturanUnit({ daftarUnit }: { daftarUnit: Unit[] }) {
         <PengaturanShell>
             <Head title="Unit" />
 
-            <header className="flex items-center justify-between gap-4">
-                <h1 className="text-[28px] leading-9 font-bold tracking-tight text-gray-900">Unit</h1>
-                <TombolUtama type="button" onClick={() => bukaForm()}>
-                    Tambah unit
-                </TombolUtama>
-            </header>
+            <KepalaHalaman
+                judul="Unit"
+                aksi={
+                    <Tombol varian="kedua" onClick={() => bukaForm()}>
+                        Tambah unit
+                    </Tombol>
+                }
+            />
 
             <PesanSukses pesan={sukses} />
 
-            {formTerbuka && (
-                <form onSubmit={simpan} className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5">
-                    <h2 className="text-lg font-semibold text-gray-900">{idDiubah ? 'Ubah unit' : 'Tambah unit'}</h2>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <Isian label="Nama unit" htmlFor="nama" error={form.errors.nama}>
-                            <input
-                                id="nama"
-                                autoFocus
-                                className={kelasInput}
-                                value={form.data.nama}
-                                onChange={(e) => form.setData('nama', e.target.value)}
-                                aria-invalid={!!form.errors.nama}
-                            />
-                        </Isian>
-                        <Isian label="Lokasi" htmlFor="lokasi" error={form.errors.lokasi} petunjuk="Contoh: Gedung A, lantai 1">
-                            <input
-                                id="lokasi"
-                                className={kelasInput}
-                                value={form.data.lokasi}
-                                onChange={(e) => form.setData('lokasi', e.target.value)}
-                                aria-invalid={!!form.errors.lokasi}
-                            />
-                        </Isian>
-                    </div>
-
-                    <div className="flex gap-3">
-                        <TombolUtama type="submit" disabled={form.processing}>
-                            {form.processing ? 'Menyimpan…' : 'Simpan'}
-                        </TombolUtama>
-                        <TombolKedua type="button" onClick={tutupForm}>
-                            Batal
-                        </TombolKedua>
-                    </div>
-                </form>
-            )}
-
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                <table className="w-full text-left">
-                    <thead className="bg-gray-50 text-sm text-gray-600">
-                        <tr>
-                            <th className="px-4 py-3 font-semibold">Nama unit</th>
-                            <th className="px-4 py-3 font-semibold">Lokasi</th>
-                            <th className="px-4 py-3 font-semibold">Akun unit</th>
-                            <th className="px-4 py-3">
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+                <KartuDaftar>
+                    <Tabel>
+                        <KepalaTabel>
+                            <Th>Nama unit</Th>
+                            <Th>Lokasi</Th>
+                            <Th>Akun unit</Th>
+                            <Th>
                                 <span className="sr-only">Aksi</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                        {daftarUnit.length === 0 && (
-                            <tr>
-                                <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
-                                    Belum ada unit. Klik "Tambah unit" untuk mulai.
-                                </td>
-                            </tr>
-                        )}
-                        {daftarUnit.map((u) => (
-                            <tr key={u.id} className={idDiubah === u.id ? 'bg-brand-pudar' : ''}>
-                                <td className="px-4 py-3 font-medium text-gray-800">{u.nama}</td>
-                                <td className="px-4 py-3">{u.lokasi ?? '–'}</td>
-                                <td className="px-4 py-3">
-                                    {u.users.length > 0 ? (
-                                        u.users.map((a) => a.email).join(', ')
-                                    ) : (
-                                        <span className="text-gray-400">Belum ada</span>
-                                    )}
-                                </td>
-                                <td className="px-4 py-3 text-right">
-                                    <button
-                                        type="button"
-                                        onClick={() => bukaForm(u)}
-                                        className="cursor-pointer font-semibold text-brand hover:text-brand-tua"
-                                    >
-                                        Ubah
-                                    </button>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+                            </Th>
+                        </KepalaTabel>
+                        <IsiTabel>
+                            {daftarUnit.length === 0 && <BarisKosong kolom={4}>Belum ada unit. Isi form Tambah unit untuk mulai.</BarisKosong>}
+                            {daftarUnit.map((u) => (
+                                <Baris key={u.id} className={idDiubah === u.id ? 'bg-brand-pudar' : ''}>
+                                    <Td className="font-medium text-gray-800">{u.nama}</Td>
+                                    <Td>{u.lokasi ?? '–'}</Td>
+                                    <Td>{u.users.length > 0 ? u.users.map((a) => a.email).join(', ') : <span className="text-gray-500">Belum ada</span>}</Td>
+                                    <Td className="text-right">
+                                        <Tombol varian="teks" ukuran="sm" onClick={() => bukaForm(u)}>
+                                            Ubah
+                                        </Tombol>
+                                    </Td>
+                                </Baris>
+                            ))}
+                        </IsiTabel>
+                    </Tabel>
+                </KartuDaftar>
+
+                <KartuForm onSubmit={simpan} judul={idDiubah ? 'Ubah unit' : 'Tambah unit'} sorot={!!idDiubah} className="lg:sticky lg:top-4">
+                    <Isian label="Nama unit" htmlFor="nama" error={form.errors.nama}>
+                        <Input id="nama" value={form.data.nama} onChange={(e) => form.setData('nama', e.target.value)} aria-invalid={!!form.errors.nama} />
+                    </Isian>
+                    <Isian label="Lokasi" htmlFor="lokasi" error={form.errors.lokasi} petunjuk="Contoh: Gedung A, lantai 1">
+                        <Input id="lokasi" value={form.data.lokasi} onChange={(e) => form.setData('lokasi', e.target.value)} aria-invalid={!!form.errors.lokasi} />
+                    </Isian>
+
+                    <div className="flex gap-2">
+                        <Tombol type="submit" disabled={form.processing}>
+                            {form.processing ? 'Menyimpan…' : 'Simpan'}
+                        </Tombol>
+                        <Tombol varian="kedua" onClick={tutupForm}>
+                            Batal
+                        </Tombol>
+                    </div>
+                </KartuForm>
             </div>
         </PengaturanShell>
     );

@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Tiket;
 use App\Models\User;
+use App\Enums\JenisTiket;
 
 class TiketPolicy
 {
@@ -13,6 +14,16 @@ class TiketPolicy
             return true;
         }
 
-        return $user->unit_id !== null && $user->unit_id === $tiket->unit_id;
+        return $user->unit_id !== null
+            && $user->unit_id === $tiket->unit_id
+            && $tiket->jenis === JenisTiket::Perbaikan;
+
+    }
+
+    public function konfirmasi(User $user, Tiket $tiket): bool
+    {
+        return ! $user->isPetugas()
+            && $user->unit_id !== null
+            && $user->unit_id === $tiket->unit_id;
     }
 }

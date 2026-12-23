@@ -21,7 +21,7 @@ class Tiket extends Model
         'nomor', 'jenis', 'unit_id', 'nama_pelapor', 'dibuat_oleh_id', 'kanal',
         'kategori_id', 'jenis_keluhan_id', 'deskripsi', 'aset_id', 'jadwal_pemeliharaan_id',
         'prioritas', 'status', 'penanggung_jawab_id', 'cara_penanganan', 'tanggal_jadwal',
-        'waktu_diterima', 'waktu_selesai', 'batas_konfirmasi', 'waktu_ditutup', 'cara_ditutup',
+        'menunggu_suku_cadang_sejak', 'waktu_diterima', 'waktu_selesai', 'batas_konfirmasi', 'waktu_ditutup', 'cara_ditutup',
     ];
 
     protected $attributes = ['jenis' => 'perbaikan', 'prioritas' => 'normal', 'status' => 'baru'];
@@ -36,6 +36,7 @@ class Tiket extends Model
             'cara_penanganan' => CaraPenanganan::class,
             'cara_ditutup' => CaraDitutup::class,
             'tanggal_jadwal' => 'date:Y-m-d',
+            'menunggu_suku_cadang_sejak' => 'datetime',
             'waktu_diterima' => 'datetime',
             'waktu_selesai' => 'datetime',
             'batas_konfirmasi' => 'datetime',
@@ -102,9 +103,12 @@ class Tiket extends Model
     {
         return match ($this->status) {
             StatusTiket::Baru => ['label' => 'Sudah diterima sistem', 'nada' => 'baru'],
-            StatusTiket::Diproses => $this->cara_penanganan === CaraPenanganan::HariBerikutnya && $this->tanggal_jadwal
-                ? ['label' => 'Dijadwalkan '.$this->tanggal_jadwal->translatedFormat('l, j M'), 'nada' => 'diproses']
-                : ['label' => trim('Sedang dikerjakan '.$this->penanggungJawab?->name), 'nada' => 'diproses'],
+            StatusTiket::Diproses => match (true) {
+                $this->menunggu_suku_cadang_sejak !== null => ['label' => 'Menunggu suku cadang', 'nada' => 'diproses'],
+                $this->cara_penanganan === CaraPenanganan::HariBerikutnya && $this->tanggal_jadwal !== null
+                    => ['label' => 'Dijadwalkan '.$this->tanggal_jadwal->translatedFormat('l, j M'), 'nada' => 'diproses'],
+                default => ['label' => trim('Sedang dikerjakan '.$this->penanggungJawab?->name), 'nada' => 'diproses'],
+            },
             StatusTiket::Selesai => ['label' => 'Selesai, mohon konfirmasi', 'nada' => 'selesai'],
             StatusTiket::Ditutup => ['label' => 'Selesai', 'nada' => 'ditutup'],
         };

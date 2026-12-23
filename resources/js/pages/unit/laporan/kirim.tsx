@@ -1,9 +1,17 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { Search, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { Isian, kelasInput, TombolUtama } from '@/components/form-layanan';
+import { Input, Textarea } from '@/components/ui-layanan/input';
+import { InputCari } from '@/components/ui-layanan/input-cari';
+import { Isian, KelompokPilihan, kelasLabel, Petunjuk } from '@/components/ui-layanan/isian';
+import { KartuForm } from '@/components/ui-layanan/kartu';
+import { KotakSaran } from '@/components/ui-layanan/kotak-saran';
+import { NilaiTerkunci } from '@/components/ui-layanan/nilai-terkunci';
+import { Pemberitahuan } from '@/components/ui-layanan/pesan';
+import { Tombol } from '@/components/ui-layanan/tombol';
+import { TombolPilihan } from '@/components/ui-layanan/tombol-pilihan';
+import UnggahFoto from '@/components/ui-layanan/unggah-foto';
 import type { Prioritas, SharedProps } from '@/types/layanan';
-import UnggahFoto from '@/components/unggah-foto';
 
 type JenisKeluhan = {
     id: number;
@@ -21,6 +29,7 @@ type Props = {
     diLuarJamKerja: boolean;
     jamMulai: string;
     teleponTi: string | null;
+    awal: { kategori_id: number | null; jenis_keluhan_id: number | null; deskripsi: string } | null;
 };
 
 const KUNCI_PENJELASAN = 'penjelasan-kirim-ditutup';
@@ -39,17 +48,17 @@ function bacaPenjelasanDitutup() {
     }
 }
 
-export default function KirimLaporan({ daftarKategori, perkiraan, diLuarJamKerja, jamMulai, teleponTi }: Props) {
+export default function KirimLaporan({ daftarKategori, perkiraan, diLuarJamKerja, jamMulai, teleponTi, awal }: Props) {
     const { namaUnit } = usePage<SharedProps>().props;
     const [penjelasanDitutup, setPenjelasanDitutup] = useState(bacaPenjelasanDitutup);
-    const [tidakAdaDiDaftar, setTidakAdaDiDaftar] = useState(false);
+    const [tidakAdaDiDaftar, setTidakAdaDiDaftar] = useState(!!awal && awal.kategori_id !== null && awal.jenis_keluhan_id === null);
     const [cari, setCari] = useState('');
 
     const form = useForm({
         nama_pelapor: '',
-        kategori_id: null as number | null,
-        jenis_keluhan_id: null as number | null,
-        deskripsi: '',
+        kategori_id: awal?.kategori_id ?? null,
+        jenis_keluhan_id: awal?.jenis_keluhan_id ?? null,
+        deskripsi: awal?.deskripsi ?? '',
         selesai_mandiri: false,
         lampiran: null as File | null,
     });
@@ -109,173 +118,127 @@ export default function KirimLaporan({ daftarKategori, perkiraan, diLuarJamKerja
         kirim(true);
     };
 
+    const barisJenis = (dipilih: boolean, label: string, onPilih: () => void, key: string | number) => (
+        <label key={key} className="min-tinggi-kontrol flex cursor-pointer items-center gap-3 px-3 py-1.5 transition-colors hover:bg-gray-50">
+            <input type="radio" name="jenis_keluhan" className="size-4 shrink-0 cursor-pointer accent-brand" checked={dipilih} onChange={onPilih} />
+            <span className={dipilih ? 'font-semibold text-gray-900' : 'text-gray-800'}>{label}</span>
+        </label>
+    );
+
     return (
         <>
             <Head title="Kirim laporan" />
 
             <div className="flex flex-col gap-4">
                 {diLuarJamKerja && (
-                    <div role="status" className="px-4 py-3 text-gray-700 bg-gray-100 border border-gray-200 rounded-lg">
+                    <Pemberitahuan role="status">
                         Saat ini di luar jam kerja. Laporan akan ditangani hari kerja berikutnya. Untuk masalah darurat, hubungi TI lewat {telepon}.
-                    </div>
+                    </Pemberitahuan>
                 )}
 
                 {!penjelasanDitutup && (
-                    <div className="flex items-start gap-3 px-4 py-3 text-gray-700 bg-white border border-gray-200 rounded-lg">
-                        <p className="flex-1">
-                            Pakai formulir ini untuk masalah yang masih bisa ditunggu, lalu pantau perkembangannya di Laporan saya. Bila
-                            pelayanan pasien terhenti, misalnya SIMRS mati di IGD, langsung {telepon}.
-                        </p>
-                        <button
-                            type="button"
-                            onClick={tutupPenjelasan}
-                            aria-label="Tutup penjelasan"
-                            className="flex items-center justify-center -m-2 text-gray-600 rounded-lg cursor-pointer size-11 shrink-0 hover:bg-gray-100"
-                        >
-                            <X className="size-5" />
-                        </button>
-                    </div>
+                    <Pemberitahuan
+                        ikon={false}
+                        className="border-gray-200 bg-white"
+                        aksi={
+                            <button
+                                type="button"
+                                onClick={tutupPenjelasan}
+                                aria-label="Tutup penjelasan"
+                                className="-m-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+                            >
+                                <X className="size-5" />
+                            </button>
+                        }
+                    >
+                        Pakai formulir ini untuk masalah yang masih bisa ditunggu, lalu pantau perkembangannya di Laporan saya. Bila pelayanan pasien terhenti, misalnya SIMRS
+                        mati di IGD, langsung {telepon}.
+                    </Pemberitahuan>
                 )}
 
-                <form onSubmit={onSubmit} className="flex flex-col gap-5 p-4 bg-white border border-gray-200 rounded-xl sm:p-5">
-                    <div className="flex flex-col gap-1.5">
-                        <span className="text-sm font-semibold text-gray-800">Unit</span>
-                        <div className="flex items-center px-3 text-gray-700 bg-gray-100 rounded-lg h-11">{namaUnit}</div>
-                    </div>
+                <KartuForm onSubmit={onSubmit} className="grid items-start lg:grid-cols-2 lg:gap-8">
+                    <div className="flex min-w-0 flex-col gap-5">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="flex flex-col gap-1.5">
+                                <span className={kelasLabel}>Unit</span>
+                                <NilaiTerkunci>{namaUnit}</NilaiTerkunci>
+                            </div>
 
-                    <Isian label="Nama pelapor" htmlFor="nama_pelapor" error={form.errors.nama_pelapor}>
-                        <input
-                            id="nama_pelapor"
-                            className={kelasInput}
-                            placeholder="Nama yang bisa dihubungi petugas"
-                            autoComplete="name"
-                            value={form.data.nama_pelapor}
-                            onChange={(e) => form.setData('nama_pelapor', e.target.value)}
-                            aria-invalid={!!form.errors.nama_pelapor}
-                        />
-                    </Isian>
-
-                    <fieldset className="flex flex-col gap-1.5">
-                        <legend className="mb-1.5 text-sm font-semibold text-gray-800">Masalahnya di bagian apa?</legend>
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                            {daftarKategori.map((k) => {
-                                const aktif = k.id === form.data.kategori_id;
-                                return (
-                                    <button
-                                        key={k.id}
-                                        type="button"
-                                        aria-pressed={aktif}
-                                        onClick={() => pilihKategori(k.id)}
-                                        className={`min-h-11 cursor-pointer rounded-lg border px-3 py-2 text-left ${
-                                            aktif ? 'border-brand bg-brand-muda font-semibold text-brand-tua' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
-                                        }`}
-                                    >
-                                        {k.nama_unit}
-                                    </button>
-                                );
-                            })}
+                            <Isian label="Nama pelapor" htmlFor="nama_pelapor" error={form.errors.nama_pelapor}>
+                                <Input
+                                    id="nama_pelapor"
+                                    placeholder="Nama yang bisa dihubungi petugas"
+                                    autoComplete="name"
+                                    value={form.data.nama_pelapor}
+                                    onChange={(e) => form.setData('nama_pelapor', e.target.value)}
+                                    aria-invalid={!!form.errors.nama_pelapor}
+                                />
+                            </Isian>
                         </div>
-                        {form.errors.kategori_id && <p className="text-sm text-red-600">{form.errors.kategori_id}</p>}
-                    </fieldset>
 
-                    {kategori && (
-                        <fieldset className="flex flex-col gap-2">
-                            <legend className="mb-1.5 text-sm font-semibold text-gray-800">Pilih yang paling mirip</legend>
-
-                            {kategori.jenis_keluhan.length > 6 && (
-                                <div className="relative">
-                                    <Search className="absolute text-gray-400 -translate-y-1/2 pointer-events-none top-1/2 left-3 size-5" />
-                                    <input
-                                        type="search"
-                                        aria-label="Cari jenis keluhan"
-                                        placeholder="Cari…"
-                                        className={`${kelasInput} pl-10`}
-                                        value={cari}
-                                        onChange={(e) => setCari(e.target.value)}
-                                    />
-                                </div>
-                            )}
-
-                            <div className="border border-gray-200 divide-y divide-gray-200 rounded-lg">
-                                {daftarJenis.map((j) => (
-                                    <label key={j.id} className="flex items-center gap-3 px-3 py-2 cursor-pointer min-h-11 hover:bg-gray-50">
-                                        <input
-                                            type="radio"
-                                            name="jenis_keluhan"
-                                            className="size-4 accent-brand"
-                                            checked={form.data.jenis_keluhan_id === j.id}
-                                            onChange={() => pilihJenis(j.id)}
-                                        />
-                                        <span className={form.data.jenis_keluhan_id === j.id ? 'font-semibold text-gray-900' : 'text-gray-800'}>{j.nama}</span>
-                                    </label>
+                        <KelompokPilihan legend="Masalahnya di bagian apa?" error={form.errors.kategori_id}>
+                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                                {daftarKategori.map((k) => (
+                                    <TombolPilihan key={k.id} aktif={k.id === form.data.kategori_id} onClick={() => pilihKategori(k.id)}>
+                                        {k.nama_unit}
+                                    </TombolPilihan>
                                 ))}
-                                <label className="flex items-center gap-3 px-3 py-2 cursor-pointer min-h-11 hover:bg-gray-50">
-                                    <input
-                                        type="radio"
-                                        name="jenis_keluhan"
-                                        className="size-4 accent-brand"
-                                        checked={tidakAdaDiDaftar}
-                                        onChange={() => pilihJenis(null)}
-                                    />
-                                    <span className={tidakAdaDiDaftar ? 'font-semibold text-gray-900' : 'text-gray-800'}>Tidak ada di daftar</span>
-                                </label>
                             </div>
-                            {form.errors.jenis_keluhan_id && <p className="text-sm text-red-600">{form.errors.jenis_keluhan_id}</p>}
-                        </fieldset>
-                    )}
+                        </KelompokPilihan>
 
-                    {jenis &&
-                        (langkah.length > 0 ? (
-                            <div className="p-4 bg-white border border-l-4 border-gray-200 rounded-lg border-l-brand">
-                                <p className="font-semibold text-gray-900">Coba dulu langkah ini</p>
-                                <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-gray-700">
-                                    {langkah.map((l, i) => (
-                                        <li key={i}>{l}</li>
-                                    ))}
-                                </ol>
-                                <p className="mt-2 text-gray-600">{teksPerkiraan(jenis.prioritas_bawaan)}</p>
-                                <button
-                                    type="button"
-                                    onClick={sudahTeratasi}
-                                    disabled={form.processing}
-                                    className="mt-2 font-semibold text-left underline cursor-pointer min-h-11 text-brand hover:text-brand-tua"
-                                >
-                                    Masalah sudah teratasi dengan saran ini
-                                </button>
-                            </div>
-                        ) : (
-                            <p className="text-gray-600">{teksPerkiraan(jenis.prioritas_bawaan)}</p>
-                        ))}
+                        {kategori && (
+                            <KelompokPilihan legend="Pilih yang paling mirip" error={form.errors.jenis_keluhan_id} className="gap-2">
+                                {kategori.jenis_keluhan.length > 6 && (
+                                    <InputCari aria-label="Cari jenis keluhan" placeholder="Cari…" value={cari} onChange={(e) => setCari(e.target.value)} />
+                                )}
 
-                    <Isian label="Ceritakan masalahnya" htmlFor="deskripsi" error={form.errors.deskripsi}>
-                        <textarea
-                            id="deskripsi"
-                            rows={4}
-                            className={`${kelasInput} h-auto py-2`}
-                            placeholder="Contoh: printer di meja pendaftaran tidak bisa mencetak sejak pagi, lampunya kedip merah."
-                            value={form.data.deskripsi}
-                            onChange={(e) => form.setData('deskripsi', e.target.value)}
-                            aria-invalid={!!form.errors.deskripsi}
-                        />
-                    </Isian>
-
-                    <UnggahFoto
-                        file={form.data.lampiran}
-                        onChange={(file) => form.setData('lampiran', file)}
-                        progres={form.processing && form.data.lampiran ? (form.progress?.percentage ?? 0) : null}
-                        onBatal={() => form.cancel()}
-                        error={form.errors.lampiran}
-                    />
-
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <TombolUtama type="submit" disabled={!bisaKirim || form.processing}>
-                            {form.processing ? 'Mengirim…' : 'Kirim laporan'}
-                        </TombolUtama>
-                        {!bisaKirim && (
-                            <p className="text-sm text-gray-500">Untuk mengirim, isi nama pelapor, pilih yang paling mirip, dan ceritakan masalahnya.</p>
+                                <div className="divide-y divide-gray-100 rounded-sm border border-gray-200">
+                                    {daftarJenis.map((j) => barisJenis(form.data.jenis_keluhan_id === j.id, j.nama, () => pilihJenis(j.id), j.id))}
+                                    {barisJenis(tidakAdaDiDaftar, 'Tidak ada di daftar', () => pilihJenis(null), 'tidak-ada')}
+                                </div>
+                            </KelompokPilihan>
                         )}
                     </div>
-                </form>
+
+                    <div className="flex min-w-0 flex-col gap-5">
+                        {jenis &&
+                            (langkah.length > 0 ? (
+                                <KotakSaran langkah={langkah} perkiraan={teksPerkiraan(jenis.prioritas_bawaan)}>
+                                    <Tombol varian="teks" onClick={sudahTeratasi} disabled={form.processing} className="min-tinggi-kontrol mt-1 text-left underline">
+                                        Masalah sudah teratasi dengan saran ini
+                                    </Tombol>
+                                </KotakSaran>
+                            ) : (
+                                <p className="text-gray-600">{teksPerkiraan(jenis.prioritas_bawaan)}</p>
+                            ))}
+
+                        <Isian label="Ceritakan masalahnya" htmlFor="deskripsi" error={form.errors.deskripsi}>
+                            <Textarea
+                                id="deskripsi"
+                                rows={4}
+                                placeholder="Contoh: printer di meja pendaftaran tidak bisa mencetak sejak pagi, lampunya kedip merah."
+                                value={form.data.deskripsi}
+                                onChange={(e) => form.setData('deskripsi', e.target.value)}
+                                aria-invalid={!!form.errors.deskripsi}
+                            />
+                        </Isian>
+
+                        <UnggahFoto
+                            file={form.data.lampiran}
+                            onChange={(file) => form.setData('lampiran', file)}
+                            progres={form.processing && form.data.lampiran ? (form.progress?.percentage ?? 0) : null}
+                            onBatal={() => form.cancel()}
+                            error={form.errors.lampiran}
+                        />
+
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                            <Tombol type="submit" disabled={!bisaKirim || form.processing}>
+                                {form.processing ? 'Mengirim…' : 'Kirim laporan'}
+                            </Tombol>
+                            {!bisaKirim && <Petunjuk>Untuk mengirim, isi nama pelapor, pilih yang paling mirip, dan ceritakan masalahnya.</Petunjuk>}
+                        </div>
+                    </div>
+                </KartuForm>
             </div>
         </>
     );

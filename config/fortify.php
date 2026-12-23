@@ -161,9 +161,10 @@ return [
     */
 
     'features' => [
-        Features::registration(),
         // Features::registration(),
-        Features::resetPasswords(),
+        // Features::registration(),
+        // Reset kata sandi dikerjakan Divisi TI, tidak lewat email.
+        // Features::resetPasswords(),
         // Feature::emailVerification(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

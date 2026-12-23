@@ -1,8 +1,17 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
-import { Isian, kelasInput, PesanSukses, TombolKedua, TombolUtama } from '@/components/form-layanan';
 import PengaturanShell from '@/components/pengaturan-shell';
-import PrioritasBadge from '@/components/prioritas-badge';
+import { Centang } from '@/components/ui-layanan/centang';
+import { Input, Select, Textarea } from '@/components/ui-layanan/input';
+import { Isian, KelompokPilihan } from '@/components/ui-layanan/isian';
+import { KartuDaftar, KartuForm } from '@/components/ui-layanan/kartu';
+import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
+import { KotakSaran } from '@/components/ui-layanan/kotak-saran';
+import { PesanSukses } from '@/components/ui-layanan/pesan';
+import PrioritasBadge from '@/components/ui-layanan/prioritas-badge';
+import { Baris, BarisKosong, IsiTabel, KepalaTabel, Tabel, Td, Th } from '@/components/ui-layanan/tabel';
+import { Tombol } from '@/components/ui-layanan/tombol';
+import { TombolPilihan } from '@/components/ui-layanan/tombol-pilihan';
 import type { Prioritas, SharedProps } from '@/types/layanan';
 
 type JenisKeluhan = {
@@ -41,27 +50,22 @@ const pecahSaran = (teks: string | null) =>
 
 function Pratinjau({ nama, langkah, perkiraan }: { nama: string; langkah: string[]; perkiraan: string }) {
     return (
-        <div className="flex flex-col gap-2">
-            <p className="text-sm text-gray-600">Pratinjau di form unit</p>
-            <div className="flex items-center gap-2 rounded-lg border border-brand bg-brand-pudar px-3 py-2.5 text-sm font-semibold text-gray-800">
-                <span className="flex items-center justify-center border-2 rounded-full size-4 shrink-0 border-brand">
-                    <span className="rounded-full size-2 bg-brand" />
+        <div className="flex flex-col gap-2 rounded-sm bg-gray-50 p-3">
+            <p className="text-sm text-gray-500">Pratinjau di form unit</p>
+            <div className="flex items-center gap-2 rounded-sm border border-brand bg-white px-3 py-2 text-sm font-semibold text-gray-800">
+                <span className="flex size-4 shrink-0 items-center justify-center rounded-full border-2 border-brand">
+                    <span className="size-2 rounded-full bg-brand" />
                 </span>
                 {nama || 'Nama jenis keluhan'}
             </div>
             {langkah.length > 0 ? (
-                <div className="p-3 text-sm bg-white border border-l-4 border-gray-200 rounded-lg border-l-brand">
-                    <p className="font-semibold text-gray-900">Coba dulu langkah ini</p>
-                    <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-gray-700">
-                        {langkah.map((l, i) => (
-                            <li key={i}>{l}</li>
-                        ))}
-                    </ol>
-                    <p className="mt-2 text-gray-600">{perkiraan}</p>
-                    <span className="inline-block mt-2 font-semibold underline text-brand">Masalah sudah teratasi dengan saran ini</span>
+                <div className="text-sm">
+                    <KotakSaran langkah={langkah} perkiraan={perkiraan}>
+                        <span className="mt-2 inline-block font-semibold text-brand underline">Masalah sudah teratasi dengan saran ini</span>
+                    </KotakSaran>
                 </div>
             ) : (
-                <div className="p-3 text-sm text-gray-600 border border-gray-300 border-dashed rounded-lg">
+                <div className="rounded-sm border border-dashed border-gray-300 bg-white p-3 text-sm text-gray-500">
                     Tanpa saran awal. Unit langsung melihat: {perkiraan}
                 </div>
             )}
@@ -72,11 +76,11 @@ function Pratinjau({ nama, langkah, perkiraan }: { nama: string; langkah: string
 export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) {
     const { sukses } = usePage<SharedProps>().props;
     const [idKategori, setIdKategori] = useState(daftarKategori[0]?.id ?? 0);
-    const [formJenis, setFormJenis] = useState<'tutup' | 'baru' | number>('tutup');
+    const [formJenis, setFormJenis] = useState<'baru' | number>('baru');
     const [ubahKategori, setUbahKategori] = useState(false);
 
     const form = useForm({
-        kategori_id: 0,
+        kategori_id: daftarKategori[0]?.id ?? 0,
         nama: '',
         prioritas_bawaan: 'normal' as Prioritas,
         saran_pelapor: '',
@@ -90,27 +94,32 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
         return (
             <PengaturanShell>
                 <Head title="Daftar keluhan" />
-                <p className="text-gray-600">Belum ada kategori. Jalankan php artisan migrate:fresh --seed.</p>
+                <p className="text-gray-500">Belum ada kategori. Jalankan php artisan migrate:fresh --seed.</p>
             </PengaturanShell>
         );
     }
 
-    const pilihKategori = (id: number) => {
-        setIdKategori(id);
-        setFormJenis('tutup');
-        setUbahKategori(false);
-    };
-
-    const bukaJenis = (jenis?: JenisKeluhan) => {
+    const isiFormJenis = (idKategoriForm: number, jenis?: JenisKeluhan) => {
         form.clearErrors();
         form.setData({
-            kategori_id: jenis?.kategori_id ?? kategori.id,
+            kategori_id: jenis?.kategori_id ?? idKategoriForm,
             nama: jenis?.nama ?? '',
             prioritas_bawaan: jenis?.prioritas_bawaan ?? 'normal',
             saran_pelapor: jenis?.saran_pelapor ?? '',
             aktif: jenis?.aktif ?? true,
         });
         setFormJenis(jenis?.id ?? 'baru');
+    };
+
+    const pilihKategori = (id: number) => {
+        setIdKategori(id);
+        isiFormJenis(id);
+        setUbahKategori(false);
+    };
+
+    const bukaJenis = (jenis?: JenisKeluhan) => {
+        isiFormJenis(kategori.id, jenis);
+        document.getElementById('nama')?.focus();
     };
 
     const simpanJenis = (e: FormEvent) => {
@@ -120,7 +129,7 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
             preserveState: true,
             onSuccess: () => {
                 setIdKategori(form.data.kategori_id);
-                setFormJenis('tutup');
+                isiFormJenis(form.data.kategori_id);
             },
         };
 
@@ -150,232 +159,163 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
         <PengaturanShell>
             <Head title="Daftar keluhan" />
 
-            <header className="flex items-center justify-between gap-4">
-                <h1 className="text-[28px] leading-9 font-bold tracking-tight text-gray-900">Daftar keluhan</h1>
-                <TombolUtama type="button" onClick={() => bukaJenis()}>
-                    Tambah jenis keluhan
-                </TombolUtama>
-            </header>
+            <KepalaHalaman
+                judul="Daftar keluhan"
+                aksi={
+                    <Tombol varian="kedua" onClick={() => bukaJenis()}>
+                        Tambah jenis keluhan
+                    </Tombol>
+                }
+            />
 
             <PesanSukses pesan={sukses} />
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-                {daftarKategori.map((k) => {
-                    const aktif = k.id === kategori.id;
-                    return (
-                        <button
-                            key={k.id}
-                            type="button"
-                            onClick={() => pilihKategori(k.id)}
-                            aria-pressed={aktif}
-                            className={`flex h-10 cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 text-left ${
-                                aktif ? 'border-brand bg-brand-muda font-semibold text-brand-tua' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
-                            }`}
-                        >
+                {daftarKategori.map((k) => (
+                    <TombolPilihan key={k.id} aktif={k.id === kategori.id} onClick={() => pilihKategori(k.id)} className="flex items-center justify-between gap-2">
+                        <span className="flex w-full items-center justify-between gap-2">
                             <span className="truncate">{k.nama_petugas}</span>
-                            <span className="text-sm text-gray-500 tabular-nums">{k.jenis_keluhan.length}</span>
-                        </button>
-                    );
-                })}
+                            <span className="text-sm font-normal text-gray-500 tabular-nums">{k.jenis_keluhan.length}</span>
+                        </span>
+                    </TombolPilihan>
+                ))}
             </div>
 
-            <p className="text-sm text-gray-600">
+            <p className="text-sm text-gray-500">
                 Tampil di form unit sebagai <strong className="text-gray-800">{kategori.nama_unit}</strong>
                 {' · '}
-                <button type="button" onClick={bukaUbahKategori} className="font-semibold cursor-pointer text-brand hover:text-brand-tua">
+                <Tombol varian="teks" onClick={bukaUbahKategori}>
                     Ubah kategori
-                </button>
+                </Tombol>
             </p>
 
             {ubahKategori && (
-                <form onSubmit={simpanKategori} className="flex flex-col gap-4 p-5 bg-white border border-gray-200 rounded-xl">
-                    <h2 className="text-lg font-semibold text-gray-900">Ubah kategori</h2>
+                <KartuForm onSubmit={simpanKategori} judul="Ubah kategori" sorot>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Isian label="Nama untuk petugas" htmlFor="nama_petugas" error={formKategori.errors.nama_petugas}>
-                            <input
+                            <Input
                                 id="nama_petugas"
-                                className={kelasInput}
                                 value={formKategori.data.nama_petugas}
                                 onChange={(e) => formKategori.setData('nama_petugas', e.target.value)}
                                 aria-invalid={!!formKategori.errors.nama_petugas}
                             />
                         </Isian>
-                        <Isian
-                            label="Nama Keluhan"
-                            htmlFor="nama_unit"
-                            error={formKategori.errors.nama_unit}
-                            petunjuk="Kata-kata yang dipahami unit, misalnya “Internet atau jaringan”."
-                        >
-                            <input
+                        <Isian label="Nama Keluhan" htmlFor="nama_unit" error={formKategori.errors.nama_unit} petunjuk="Kata-kata yang dipahami unit, misalnya “Internet atau jaringan”.">
+                            <Input
                                 id="nama_unit"
-                                className={kelasInput}
                                 value={formKategori.data.nama_unit}
                                 onChange={(e) => formKategori.setData('nama_unit', e.target.value)}
                                 aria-invalid={!!formKategori.errors.nama_unit}
                             />
                         </Isian>
                     </div>
-                    <div className="flex gap-3">
-                        <TombolUtama type="submit" disabled={formKategori.processing}>
+                    <div className="flex gap-2">
+                        <Tombol type="submit" disabled={formKategori.processing}>
                             Simpan
-                        </TombolUtama>
-                        <TombolKedua type="button" onClick={() => setUbahKategori(false)}>
+                        </Tombol>
+                        <Tombol varian="kedua" onClick={() => setUbahKategori(false)}>
                             Batal
-                        </TombolKedua>
+                        </Tombol>
                     </div>
-                </form>
+                </KartuForm>
             )}
 
-            <div className="overflow-hidden bg-white border border-gray-200 rounded-xl">
-                <table className="w-full text-left">
-                    <thead className="text-sm text-gray-600 bg-gray-50">
-                        <tr>
-                            <th className="px-4 py-3 font-semibold">Nama Keluhan</th>
-                            <th className="w-40 px-4 py-3 font-semibold">Prioritas bawaan</th>
-                            <th className="w-32 px-4 py-3 font-semibold">Saran awal</th>
-                            <th className="px-4 py-3 font-semibold w-28">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                        {kategori.jenis_keluhan.length === 0 && (
-                            <tr>
-                                <td colSpan={4} className="px-4 py-8 text-center text-gray-500">
-                                    Belum ada jenis keluhan di kategori ini.
-                                </td>
-                            </tr>
-                        )}
-                        {kategori.jenis_keluhan.map((j) => {
-                            const dipilih = formJenis === j.id;
-                            const jumlahLangkah = pecahSaran(j.saran_pelapor).length;
-                            return (
-                                <tr
-                                    key={j.id}
-                                    onClick={() => bukaJenis(j)}
-                                    className={`cursor-pointer hover:bg-gray-50 ${dipilih ? 'bg-gray-50 shadow-[inset_3px_0_0_var(--color-brand)]' : ''} ${
-                                        j.aktif ? 'text-gray-800' : 'text-gray-500'
-                                    }`}
-                                >
-                                    <td className="px-4 py-3">
-                                        <button type="button" className={`cursor-pointer text-left ${dipilih ? 'font-semibold' : ''}`}>
-                                            {j.nama}
-                                        </button>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <PrioritasBadge prioritas={j.prioritas_bawaan} />
-                                    </td>
-                                    <td className="px-4 py-3">{jumlahLangkah > 0 ? `${jumlahLangkah} langkah` : 'Tanpa saran'}</td>
-                                    <td className="px-4 py-3">{j.aktif ? 'Aktif' : 'Nonaktif'}</td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
-            </div>
-
-            {formJenis !== 'tutup' && (
-                <form onSubmit={simpanJenis} className="flex flex-col gap-5 p-5 bg-white border border-gray-200 rounded-xl">
-                    <h2 className="text-lg font-semibold text-gray-900">{formJenis === 'baru' ? 'Tambah jenis keluhan' : 'Ubah jenis keluhan'}</h2>
-
-                    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-                        <div className="flex flex-col gap-4">
-                            <Isian label="Kategori" htmlFor="kategori_id" error={form.errors.kategori_id}>
-                                <select
-                                    id="kategori_id"
-                                    className={kelasInput}
-                                    value={form.data.kategori_id}
-                                    onChange={(e) => form.setData('kategori_id', Number(e.target.value))}
-                                >
-                                    {daftarKategori.map((k) => (
-                                        <option key={k.id} value={k.id}>
-                                            {k.nama_petugas}
-                                        </option>
-                                    ))}
-                                </select>
-                            </Isian>
-
-                            <Isian
-                                label="Nama Keluhan"
-                                htmlFor="nama"
-                                error={form.errors.nama}
-                                petunjuk="Pakai kata-kata yang dipakai unit, bukan istilah TI."
-                            >
-                                <input
-                                    id="nama"
-                                    autoFocus
-                                    className={kelasInput}
-                                    value={form.data.nama}
-                                    onChange={(e) => form.setData('nama', e.target.value)}
-                                    aria-invalid={!!form.errors.nama}
-                                />
-                            </Isian>
-
-                            <fieldset className="flex flex-col gap-1.5">
-                                <legend className="mb-1.5 text-sm font-semibold text-gray-800">Prioritas bawaan</legend>
-                                <div className="flex flex-wrap gap-2">
-                                    {PILIHAN_PRIORITAS.map((p) => {
-                                        const aktif = form.data.prioritas_bawaan === p.nilai;
-                                        return (
-                                            <button
-                                                key={p.nilai}
-                                                type="button"
-                                                aria-pressed={aktif}
-                                                onClick={() => form.setData('prioritas_bawaan', p.nilai)}
-                                                className={`h-10 cursor-pointer rounded-lg border px-4 ${
-                                                    aktif ? 'border-brand bg-brand-muda font-semibold text-brand-tua' : 'border-gray-300 bg-white text-gray-800 hover:bg-gray-50'
-                                                }`}
-                                            >
-                                                {p.label}
+            <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+                <KartuDaftar>
+                    <Tabel>
+                        <KepalaTabel>
+                            <Th>Nama Keluhan</Th>
+                            <Th>Prioritas bawaan</Th>
+                            <Th>Saran awal</Th>
+                            <Th>Status</Th>
+                        </KepalaTabel>
+                        <IsiTabel>
+                            {kategori.jenis_keluhan.length === 0 && <BarisKosong kolom={4}>Belum ada jenis keluhan di kategori ini.</BarisKosong>}
+                            {kategori.jenis_keluhan.map((j) => {
+                                const dipilih = formJenis === j.id;
+                                const jumlahLangkah = pecahSaran(j.saran_pelapor).length;
+                                return (
+                                    <Baris
+                                        key={j.id}
+                                        onClick={() => bukaJenis(j)}
+                                        className={`${dipilih ? 'bg-gray-50 shadow-[inset_3px_0_0_var(--color-brand)]' : ''} ${j.aktif ? 'text-gray-800' : 'text-gray-500'}`}
+                                    >
+                                        <Td>
+                                            <button type="button" className={`cursor-pointer text-left ${dipilih ? 'font-semibold' : ''}`}>
+                                                {j.nama}
                                             </button>
-                                        );
-                                    })}
-                                </div>
-                                {form.errors.prioritas_bawaan && <p className="text-sm text-red-600">{form.errors.prioritas_bawaan}</p>}
-                            </fieldset>
+                                        </Td>
+                                        <Td>
+                                            <PrioritasBadge prioritas={j.prioritas_bawaan} />
+                                        </Td>
+                                        <Td className="whitespace-nowrap">{jumlahLangkah > 0 ? `${jumlahLangkah} langkah` : 'Tanpa saran'}</Td>
+                                        <Td className="whitespace-nowrap">{j.aktif ? 'Aktif' : 'Nonaktif'}</Td>
+                                    </Baris>
+                                );
+                            })}
+                        </IsiTabel>
+                    </Tabel>
+                </KartuDaftar>
 
-                            <Isian
-                                label="Saran awal untuk pelapor"
-                                htmlFor="saran_pelapor"
-                                error={form.errors.saran_pelapor}
-                                petunjuk="Satu langkah per baris. Kosongkan bila tidak ada yang bisa dicoba sendiri oleh unit."
-                            >
-                                <textarea
-                                    id="saran_pelapor"
-                                    rows={5}
-                                    className={`${kelasInput} h-auto py-2`}
-                                    value={form.data.saran_pelapor}
-                                    onChange={(e) => form.setData('saran_pelapor', e.target.value)}
-                                    aria-invalid={!!form.errors.saran_pelapor}
-                                />
-                            </Isian>
+                <KartuForm
+                    onSubmit={simpanJenis}
+                    judul={formJenis === 'baru' ? 'Tambah jenis keluhan' : 'Ubah jenis keluhan'}
+                    sorot={formJenis !== 'baru'}
+                    className="lg:sticky lg:top-4"
+                >
+                    <Isian label="Kategori" htmlFor="kategori_id" error={form.errors.kategori_id}>
+                        <Select id="kategori_id" value={form.data.kategori_id} onChange={(e) => form.setData('kategori_id', Number(e.target.value))}>
+                            {daftarKategori.map((k) => (
+                                <option key={k.id} value={k.id}>
+                                    {k.nama_petugas}
+                                </option>
+                            ))}
+                        </Select>
+                    </Isian>
 
-                            <label className="flex items-center gap-2 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    className="size-4 accent-brand"
-                                    checked={form.data.aktif}
-                                    onChange={(e) => form.setData('aktif', e.target.checked)}
-                                />
-                                Aktif, tampil di form unit
-                            </label>
+                    <Isian label="Nama Keluhan" htmlFor="nama" error={form.errors.nama} petunjuk="Pakai kata-kata yang dipakai unit, bukan istilah TI.">
+                        <Input id="nama" value={form.data.nama} onChange={(e) => form.setData('nama', e.target.value)} aria-invalid={!!form.errors.nama} />
+                    </Isian>
+
+                    <KelompokPilihan legend="Prioritas bawaan" error={form.errors.prioritas_bawaan}>
+                        <div className="flex flex-wrap gap-2">
+                            {PILIHAN_PRIORITAS.map((p) => (
+                                <TombolPilihan key={p.nilai} aktif={form.data.prioritas_bawaan === p.nilai} onClick={() => form.setData('prioritas_bawaan', p.nilai)}>
+                                    {p.label}
+                                </TombolPilihan>
+                            ))}
                         </div>
+                    </KelompokPilihan>
 
-                        <Pratinjau
-                            nama={form.data.nama}
-                            langkah={pecahSaran(form.data.saran_pelapor)}
-                            perkiraan={perkiraan[form.data.prioritas_bawaan]}
+                    <Isian
+                        label="Saran awal untuk pelapor"
+                        htmlFor="saran_pelapor"
+                        error={form.errors.saran_pelapor}
+                        petunjuk="Satu langkah per baris. Kosongkan bila tidak ada yang bisa dicoba sendiri oleh unit."
+                    >
+                        <Textarea
+                            id="saran_pelapor"
+                            rows={4}
+                            value={form.data.saran_pelapor}
+                            onChange={(e) => form.setData('saran_pelapor', e.target.value)}
+                            aria-invalid={!!form.errors.saran_pelapor}
                         />
-                    </div>
+                    </Isian>
 
-                    <div className="flex gap-3">
-                        <TombolUtama type="submit" disabled={form.processing}>
+                    <Centang label="Aktif, tampil di form unit" checked={form.data.aktif} onChange={(e) => form.setData('aktif', e.target.checked)} />
+
+                    <Pratinjau nama={form.data.nama} langkah={pecahSaran(form.data.saran_pelapor)} perkiraan={perkiraan[form.data.prioritas_bawaan]} />
+
+                    <div className="flex gap-2">
+                        <Tombol type="submit" disabled={form.processing}>
                             {form.processing ? 'Menyimpan…' : 'Simpan perubahan'}
-                        </TombolUtama>
-                        <TombolKedua type="button" onClick={() => setFormJenis('tutup')}>
+                        </Tombol>
+                        <Tombol varian="kedua" onClick={() => isiFormJenis(kategori.id)}>
                             Batal
-                        </TombolKedua>
+                        </Tombol>
                     </div>
-                </form>
-            )}
+                </KartuForm>
+            </div>
         </PengaturanShell>
     );
 }

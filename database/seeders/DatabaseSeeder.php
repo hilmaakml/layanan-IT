@@ -37,6 +37,14 @@ class DatabaseSeeder extends Seeder
         ]);
 
         User::create([
+            'name' => 'Petugas Dua',
+            'email' => 'petugas2@pku.test',
+            'password' => 'password',
+            'peran' => 'petugas',
+            'bidang' => 'Aplikasi dan SIMRS',
+        ]);
+
+        User::create([
             'name' => 'Farmasi',
             'email' => 'farmasi@pku.test',
             'password' => 'password',
@@ -48,6 +56,8 @@ class DatabaseSeeder extends Seeder
         
         if (app()->environment('local')) {
             $this->call(TiketContohSeeder::class);
+            $this->call(AsetContohSeeder::class);
+            $this->call(TiketRiwayatContohSeeder::class);
         }
     }
 }

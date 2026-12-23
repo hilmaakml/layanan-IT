@@ -10,6 +10,8 @@ enum KejadianRiwayat: string
     case PenangananDiubah = 'penanganan_diubah';
     case KategoriDikoreksi = 'kategori_dikoreksi';
     case Dialihkan = 'dialihkan';
+    case MenungguSukuCadang = 'menunggu_suku_cadang';
+    case SukuCadangTersedia = 'suku_cadang_tersedia';
     case Diselesaikan = 'diselesaikan';
     case Dikembalikan = 'dikembalikan';
     case Ditutup = 'ditutup';
@@ -23,6 +25,8 @@ enum KejadianRiwayat: string
             self::PenangananDiubah => 'Cara penanganan diubah',
             self::KategoriDikoreksi => 'Kategori dikoreksi',
             self::Dialihkan => 'Dialihkan',
+            self::MenungguSukuCadang => 'Menunggu suku cadang',
+            self::SukuCadangTersedia => 'Suku cadang tersedia',
             self::Diselesaikan => 'Diselesaikan',
             self::Dikembalikan => 'Dikembalikan unit',
             self::Ditutup => 'Ditutup',

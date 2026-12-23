@@ -12,10 +12,8 @@ export default function UnitLayout({ children }: PropsWithChildren) {
             <Link
                 href={href}
                 aria-current={aktif ? 'page' : undefined}
-                className={`flex h-12 items-center ${
-                    aktif
-                        ? 'font-semibold text-brand-tua shadow-[inset_0_-2px_0_var(--color-brand)]'
-                        : 'text-gray-700 hover:text-gray-900'
+                className={`-mb-px flex h-12 items-center border-b-2 transition-colors ${
+                    aktif ? 'border-brand font-semibold text-gray-900' : 'border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900'
                 }`}
             >
                 {label}
@@ -24,24 +22,24 @@ export default function UnitLayout({ children }: PropsWithChildren) {
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 text-[15px] leading-6 text-gray-700">
+        <div data-kerapatan="lega" className="min-h-screen">
             <header className="border-b border-gray-200 bg-white">
-                <div className="mx-auto flex h-14 max-w-[720px] items-center gap-4 px-4 sm:px-6">
-                    <div className="flex-1 text-[17px] font-semibold text-gray-800">
+                <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
+                    <div className="flex-1 font-semibold text-gray-900">
                         Layanan TI
                     </div>
-                    <span>{props.namaUnit}</span>
+                    <span className="truncate text-gray-600">{props.namaUnit}</span>
                     <Link
                         href={logout()}
                         method="post"
                         as="button"
-                        className="flex h-11 cursor-pointer items-center font-semibold text-brand"
+                        className="flex h-11 cursor-pointer items-center font-semibold text-brand underline-offset-2 hover:text-brand-tua hover:underline"
                     >
                         Keluar
                     </Link>
                 </div>
             </header>
-            <div className="mx-auto max-w-[720px] px-4 sm:px-6">
+            <div className="mx-auto max-w-5xl px-4">
                 <nav className="mb-5 flex gap-6 border-b border-gray-200">
                     {tab('/unit/kirim', 'Kirim laporan')}
                     {tab('/unit/laporan', 'Laporan saya')}

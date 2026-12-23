@@ -157,4 +157,89 @@
         outline: 3px solid var(--color-brand-fokus);
         outline-offset: 2px;
     }
+
+    /*
+     * Dua kerapatan. Atribut dipasang di akar layout: petugas = rapat, unit dan Masuk = lega.
+     * --text-sm ditimpa supaya semua `text-sm` (label, keterangan) ikut kerapatannya.
+     */
+    [data-kerapatan] {
+        font-size: var(--teks-isi);
+        line-height: var(--teks-isi--line-height);
+        color: var(--color-gray-700);
+        background-color: var(--color-gray-50);
+    }
+
+    [data-kerapatan='rapat'] {
+        --teks-isi: 14px;
+        --teks-isi--line-height: 20px;
+        --text-sm: 13px;
+        --text-sm--line-height: 18px;
+        --judul-halaman: 20px;
+        --judul-halaman--line-height: 28px;
+        --judul-bagian: 15px;
+        --judul-bagian--line-height: 22px;
+        --tinggi-kontrol: 2.25rem;
+        --tinggi-kontrol-kecil: 2rem;
+        --jarak-kartu: 1rem;
+    }
+
+    [data-kerapatan='lega'] {
+        --teks-isi: 15px;
+        --teks-isi--line-height: 24px;
+        --text-sm: 14px;
+        --text-sm--line-height: 20px;
+        --judul-halaman: 22px;
+        --judul-halaman--line-height: 30px;
+        --judul-bagian: 17px;
+        --judul-bagian--line-height: 24px;
+        --tinggi-kontrol: 2.75rem;
+        --tinggi-kontrol-kecil: 2.25rem;
+        --jarak-kartu: 1.25rem;
+    }
+}
+
+/* Di layar sempit, area sentuh tetap minimal 44px di kedua kerapatan. */
+@utility tinggi-kontrol {
+    height: 2.75rem;
+    @media (width >= 40rem) {
+        height: var(--tinggi-kontrol);
+    }
+}
+
+@utility min-tinggi-kontrol {
+    min-height: 2.75rem;
+    @media (width >= 40rem) {
+        min-height: var(--tinggi-kontrol);
+    }
+}
+
+@utility tinggi-kontrol-kecil {
+    height: 2.75rem;
+    @media (width >= 40rem) {
+        height: var(--tinggi-kontrol-kecil);
+    }
+}
+
+@utility teks-isi {
+    font-size: var(--teks-isi);
+    line-height: var(--teks-isi--line-height);
+}
+
+@utility judul-halaman {
+    font-size: var(--judul-halaman);
+    line-height: var(--judul-halaman--line-height);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--color-gray-900);
+}
+
+@utility judul-bagian {
+    font-size: var(--judul-bagian);
+    line-height: var(--judul-bagian--line-height);
+    font-weight: 600;
+    color: var(--color-gray-900);
+}
+
+@utility p-kartu {
+    padding: var(--jarak-kartu);
 }

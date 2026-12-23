@@ -32,4 +32,26 @@ class HariKerja
         return $jam >= (string) Pengaturan::nilai('jam_kerja_mulai')
             && $jam < (string) Pengaturan::nilai('jam_kerja_selesai');
     }
+
+    public static function berikutnya(CarbonInterface $dari): CarbonInterface
+    {
+        $tanggal = $dari->copy()->addDay();
+
+        while (! static::adalahHariKerja($tanggal)) {
+            $tanggal = $tanggal->addDay();
+        }
+
+        return $tanggal;
+    }
+    
+    public static function tambah(CarbonInterface $dari, int $jumlah): CarbonInterface
+    {
+        $tanggal = $dari->copy();
+
+        for ($i = 0; $i < $jumlah; $i++) {
+            $tanggal = static::berikutnya($tanggal);
+        }
+
+        return $tanggal;
+    }
 }
