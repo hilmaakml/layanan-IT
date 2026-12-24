@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowDown, ArrowUp, CheckCircle2, Footprints, Globe, Minus, MessageCircle, Phone, Ticket, Timer, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { useMemo, type ReactNode } from 'react';
 import {
     Bar,
@@ -8,8 +8,6 @@ import {
     Cell,
     Line,
     LineChart,
-    Pie,
-    PieChart,
     ResponsiveContainer,
     Tooltip,
     XAxis,
@@ -45,13 +43,16 @@ const WARNA = {
     teksSumbu: '#6b7280',
 };
 
-// Tiap warna minimal 3:1 terhadap pemisah putih antarsegmen.
-const KANAL: Record<Kanal, { warna: string; Icon: LucideIcon }> = {
-    telepon: { warna: '#1f2937', Icon: Phone },
-    whatsapp: { warna: '#16a34a', Icon: MessageCircle },
-    kunjungan: { warna: '#6b7280', Icon: Footprints },
-    web: { warna: '#3758f9', Icon: Globe },
+// Tiap warna minimal 4,5:1 terhadap persentase putih di atasnya.
+const WARNA_KANAL: Record<Kanal, string> = {
+    telepon: '#1f2937',
+    whatsapp: '#15803d',
+    kunjungan: '#6b7280',
+    web: '#3758f9',
 };
+
+/** Segmen di bawah ini terlalu sempit untuk teks; persentasenya pindah ke legenda. */
+const PERSEN_MUAT = 15;
 
 const NILAI_URUT_ASET: Record<string, (a: Props['asetTeratas'][number] & { peringkat: number }) => string | number | null> = {
     peringkat: (a) => a.peringkat,
@@ -80,20 +81,20 @@ function bandingkan(kini: number | null, sebelum: number | null, satuan: 'persen
     return { arah: persen > 0 ? 'naik' : 'turun', teks: `${persen > 0 ? 'naik' : 'turun'} ${Math.abs(persen)}%` };
 }
 
-function KartuRingkasan({
-    ikon: Ikon,
+function AngkaRingkas({
     label,
     nilai,
     perbandingan,
     penilaian,
     labelPembanding,
+    className,
 }: {
-    ikon: LucideIcon;
     label: string;
     nilai: string | null;
     perbandingan: { arah: Arah; teks: string } | null;
     penilaian: Penilaian;
     labelPembanding: string;
+    className?: string;
 }) {
     const IkonArah = perbandingan?.arah === 'naik' ? ArrowUp : perbandingan?.arah === 'turun' ? ArrowDown : Minus;
     const baik =
@@ -102,19 +103,14 @@ function KartuRingkasan({
             : null;
 
     return (
-        <div className="p-kartu flex min-w-0 flex-col gap-3 rounded-md border border-gray-200 bg-white">
-            <div className="flex items-center gap-2 text-sm text-gray-500">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-gray-100 text-gray-600">
-                    <Ikon className="size-4" aria-hidden="true" />
-                </span>
-                {label}
-            </div>
+        <div className={cn('flex min-w-0 flex-col', className)}>
             {nilai === null ? (
-                <p className="text-lg leading-8 font-semibold text-gray-500">Belum terukur</p>
+                <p className="text-lg leading-10 font-semibold text-gray-500">Belum terukur</p>
             ) : (
-                <p className="text-2xl leading-8 font-semibold text-gray-900 tabular-nums">{nilai}</p>
+                <p className="text-[28px] leading-10 font-semibold text-gray-900 tabular-nums sm:text-[32px]">{nilai}</p>
             )}
-            <p className="flex flex-wrap items-center gap-x-1 text-sm text-gray-500">
+            <p className="text-gray-700">{label}</p>
+            <p className="mt-1 flex flex-wrap items-center gap-x-1 text-sm text-gray-500">
                 {perbandingan ? (
                     <>
                         <span
@@ -128,7 +124,9 @@ function KartuRingkasan({
                             <IkonArah className="size-3.5" aria-hidden="true" />
                             {perbandingan.teks}
                         </span>
-                        <span>dari {labelPembanding}</span>
+                        <span>
+                            {perbandingan.arah === 'tetap' ? 'dengan' : 'dari'} {labelPembanding}
+                        </span>
                     </>
                 ) : (
                     <span title={`Belum ada data ${labelPembanding}`}>
@@ -229,59 +227,49 @@ function GrafikKanal({ data }: { data: Props['perKanal'] }) {
     const total = data.reduce((a, d) => a + d.jumlah, 0);
     const kosong = total === 0;
     const persen = (v: number) => (total ? Math.round((v / total) * 100) : 0);
-    const isi = kosong ? [{ kanal: 'kosong', label: '', jumlah: 1 }] : data.filter((d) => d.jumlah > 0);
+
+    if (kosong) {
+        return (
+            <div className="flex flex-col gap-3">
+                <div className="h-10 rounded-sm bg-gray-100" aria-hidden="true" />
+                <p className="text-gray-500">Belum ada tiket untuk dibandingkan.</p>
+            </div>
+        );
+    }
 
     return (
-        <div className="flex flex-col items-center gap-5 sm:flex-row">
+        <div className="flex flex-col gap-3.5">
             <div
-                className="relative size-44 shrink-0"
+                className="flex h-10 gap-0.5 overflow-hidden rounded-sm"
                 role="img"
-                aria-label={kosong ? 'Belum ada tiket' : data.map((d) => `${d.label} ${persen(d.jumlah)}%`).join(', ')}
+                aria-label={data.map((d) => `${d.label} ${persen(d.jumlah)}%`).join(', ')}
             >
-                <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                        <Pie data={isi} dataKey="jumlah" nameKey="label" innerRadius="68%" outerRadius="100%" stroke={kosong ? 'none' : '#ffffff'} strokeWidth={2} isAnimationActive={false}>
-                            {isi.map((d) => (
-                                <Cell key={d.kanal} fill={kosong ? WARNA.kisi : KANAL[d.kanal as Kanal].warna} />
-                            ))}
-                        </Pie>
-                        {!kosong && (
-                            <Tooltip
-                                content={({ active, payload }) =>
-                                    active && payload?.length ? (
-                                        <KotakTooltip judul={payload[0].name}>
-                                            {angkaId(Number(payload[0].value))} tiket ({persen(Number(payload[0].value))}%)
-                                        </KotakTooltip>
-                                    ) : null
-                                }
-                            />
-                        )}
-                    </PieChart>
-                </ResponsiveContainer>
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-xl font-semibold text-gray-900 tabular-nums">{angkaId(total)}</span>
-                    <span className="text-sm text-gray-500">tiket</span>
-                </div>
+                {data
+                    .filter((d) => d.jumlah > 0)
+                    .map((d) => (
+                        <div
+                            key={d.kanal}
+                            title={`${d.label}: ${angkaId(d.jumlah)} tiket (${persen(d.jumlah)}%)`}
+                            className="flex min-w-1 basis-0 items-center justify-center font-semibold text-white tabular-nums"
+                            style={{ flexGrow: d.jumlah, background: WARNA_KANAL[d.kanal] }}
+                        >
+                            {persen(d.jumlah) >= PERSEN_MUAT && `${persen(d.jumlah)}%`}
+                        </div>
+                    ))}
             </div>
 
-            {kosong ? (
-                <p className="text-center text-gray-500 sm:text-left">Belum ada tiket untuk dibandingkan.</p>
-            ) : (
-                <ul className="flex w-full flex-col gap-2">
-                    {data.map((d) => {
-                        const { warna, Icon } = KANAL[d.kanal];
-                        return (
-                            <li key={d.kanal} className="flex items-center gap-2">
-                                <span className="size-2.5 shrink-0 rounded-full" style={{ background: warna }} aria-hidden="true" />
-                                <Icon className="size-4 shrink-0 text-gray-500" aria-hidden="true" />
-                                <span className="flex-1 text-gray-700">{d.label}</span>
-                                <span className="text-gray-500 tabular-nums">{angkaId(d.jumlah)}</span>
-                                <span className="w-10 text-right font-semibold text-gray-900 tabular-nums">{persen(d.jumlah)}%</span>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
+            <ul className="grid grid-cols-[repeat(auto-fit,minmax(182px,1fr))] gap-x-5 gap-y-2">
+                {data.map((d) => (
+                    <li key={d.kanal} className="flex items-center gap-2">
+                        <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: WARNA_KANAL[d.kanal] }} aria-hidden="true" />
+                        <span className="flex-1 text-gray-700">{d.label}</span>
+                        <span className="whitespace-nowrap text-gray-500 tabular-nums">
+                            {angkaId(d.jumlah)} tiket
+                            {d.jumlah > 0 && persen(d.jumlah) < PERSEN_MUAT && ` (${persen(d.jumlah)}%)`}
+                        </span>
+                    </li>
+                ))}
+            </ul>
         </div>
     );
 }
@@ -301,18 +289,16 @@ export default function Dasbor({ filter, rentang, daftarUnit, angka, pembanding,
     const kepalaUrut = { urutan, onUrut: setUrutan };
 
     const s = pembanding.angka;
-    const ringkasan: { ikon: LucideIcon; label: string; nilai: string | null; banding: ReturnType<typeof bandingkan>; penilaian: Penilaian }[] = [
-        { ikon: Ticket, label: 'Tiket periode ini', nilai: angkaId(angka.total), banding: bandingkan(angka.total, s.total, 'persen'), penilaian: 'netral' },
-        { ikon: CheckCircle2, label: 'Tiket ditutup', nilai: angkaId(angka.ditutup), banding: bandingkan(angka.ditutup, s.ditutup, 'persen'), penilaian: 'naik-baik' },
+    const ringkasan: { label: string; nilai: string | null; banding: ReturnType<typeof bandingkan>; penilaian: Penilaian }[] = [
+        { label: 'Tiket periode ini', nilai: angkaId(angka.total), banding: bandingkan(angka.total, s.total, 'persen'), penilaian: 'netral' },
+        { label: 'Tiket ditutup', nilai: angkaId(angka.ditutup), banding: bandingkan(angka.ditutup, s.ditutup, 'persen'), penilaian: 'naik-baik' },
         {
-            ikon: Timer,
             label: 'Rata-rata sampai diterima',
             nilai: angka.rataDiterima,
             banding: bandingkan(angka.rataDiterimaMenit, s.rataDiterimaMenit, 'persen'),
             penilaian: 'turun-baik',
         },
         {
-            ikon: Globe,
             label: 'Tiket lewat web',
             nilai: angka.persenWeb !== null ? `${angka.persenWeb}%` : null,
             banding: bandingkan(angka.persenWeb, s.persenWeb, 'poin'),
@@ -347,16 +333,16 @@ export default function Dasbor({ filter, rentang, daftarUnit, angka, pembanding,
                     }
                 />
 
-                <section aria-label="Ringkasan" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {ringkasan.map((r) => (
-                        <KartuRingkasan
+                <section aria-label="Ringkasan" className="grid grid-cols-2 gap-y-5 py-2 lg:grid-cols-4">
+                    {ringkasan.map((r, i) => (
+                        <AngkaRingkas
                             key={r.label}
-                            ikon={r.ikon}
                             label={r.label}
                             nilai={r.nilai}
                             perbandingan={r.banding}
                             penilaian={r.penilaian}
                             labelPembanding={pembanding.label}
+                            className={cn('border-gray-200 pr-4', i % 2 === 1 && 'border-l pl-4 sm:pl-6', i === 2 && 'lg:border-l lg:pl-6')}
                         />
                     ))}
                 </section>
