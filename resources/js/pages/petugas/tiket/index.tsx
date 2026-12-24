@@ -1,6 +1,8 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CalendarDays, Package, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import AgendaHariIni, { type ItemAgenda } from '@/components/agenda-hari-ini';
+import DialogTerima from '@/components/dialog-terima';
 import { AvatarInisial } from '@/components/ui-layanan/avatar-inisial';
 import { Input, Select } from '@/components/ui-layanan/input';
 import { InputCari } from '@/components/ui-layanan/input-cari';
@@ -10,14 +12,16 @@ import { KeadaanKosong } from '@/components/ui-layanan/keadaan-kosong';
 import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
 import { Paginasi } from '@/components/ui-layanan/paginasi';
 import { Penanda } from '@/components/ui-layanan/penanda';
-import { Pemberitahuan } from '@/components/ui-layanan/pesan';
+import { Pemberitahuan, PesanSukses } from '@/components/ui-layanan/pesan';
+import { PilihUrut, type PilihanUrut } from '@/components/ui-layanan/pilih-urut';
 import PrioritasBadge from '@/components/ui-layanan/prioritas-badge';
 import StatusTiketBadge from '@/components/ui-layanan/status-tiket-badge';
 import { Tab } from '@/components/ui-layanan/tab';
-import { Baris, IsiTabel, KepalaTabel, Tabel, Td, Th } from '@/components/ui-layanan/tabel';
+import { Baris, IsiTabel, KepalaTabel, Tabel, Td, Th, ThUrut } from '@/components/ui-layanan/tabel';
 import { TautanTombol, Tombol } from '@/components/ui-layanan/tombol';
+import type { Urut } from '@/lib/urut';
 import { cn } from '@/lib/utils';
-import type { Kanal, Paginasi as DataPaginasi, Prioritas, StatusTiket } from '@/types/layanan';
+import type { Kanal, Paginasi as DataPaginasi, Prioritas, SharedProps, StatusTiket } from '@/types/layanan';
 
 type BarisTiket = {
     id: number;
@@ -27,6 +31,7 @@ type BarisTiket = {
     unit: string;
     keluhan: string;
     prioritas: Prioritas;
+    prioritasDariJenis: boolean;
     kanal: Kanal | null;
     status: StatusTiket;
     jadwal: string | null;
@@ -46,13 +51,15 @@ type Filter = {
     prioritas: Prioritas | '';
     dari: string;
     sampai: string;
-};
+} & Urut;
 
 type Props = {
     tiket: DataPaginasi<BarisTiket>;
     filter: Filter;
     jumlah: Record<TabTiket, number>;
     darurat: { terbuka: number; tanpaPetugas: number };
+    agenda: ItemAgenda[];
+    tanggalKerjaBerikutnya: string;
 };
 
 const DAFTAR_TAB: { id: TabTiket; label: string }[] = [
@@ -78,9 +85,22 @@ const PILIHAN_PRIORITAS: { nilai: Prioritas; label: string }[] = [
     { nilai: 'rendah', label: 'Rendah' },
 ];
 
+const PILIHAN_URUT: PilihanUrut[] = [
+    { kolom: 'nomor', label: 'Nomor' },
+    { kolom: 'masuk', label: 'Waktu masuk', arahAwal: 'turun' },
+    { kolom: 'unit', label: 'Unit' },
+    { kolom: 'keluhan', label: 'Keluhan' },
+    { kolom: 'prioritas', label: 'Prioritas', arahAwal: 'turun' },
+    { kolom: 'kanal', label: 'Kanal' },
+    { kolom: 'status', label: 'Status' },
+    { kolom: 'petugas', label: 'Petugas' },
+];
+
 const TANPA_SARINGAN = { q: '', darurat: false, status: '', prioritas: '', dari: '', sampai: '' } as const;
 
-export default function DaftarTiket({ tiket, filter, jumlah, darurat }: Props) {
+export default function DaftarTiket({ tiket, filter, jumlah, darurat, agenda, tanggalKerjaBerikutnya }: Props) {
+    const { sukses } = usePage<SharedProps>().props;
+    const [akanDiterima, setAkanDiterima] = useState<BarisTiket | null>(null);
     const [cari, setCari] = useState(filter.q);
 
     const urlDaftar = (ubah: Partial<Filter>) => {
@@ -93,6 +113,10 @@ export default function DaftarTiket({ tiket, filter, jumlah, darurat }: Props) {
         if (nilai.prioritas) params.set('prioritas', nilai.prioritas);
         if (nilai.dari) params.set('dari', nilai.dari);
         if (nilai.sampai) params.set('sampai', nilai.sampai);
+        if (nilai.urut) {
+            params.set('urut', nilai.urut);
+            params.set('arah', nilai.arah);
+        }
         const qs = params.toString();
         return qs ? `/petugas/tiket?${qs}` : '/petugas/tiket';
     };
@@ -107,6 +131,7 @@ export default function DaftarTiket({ tiket, filter, jumlah, darurat }: Props) {
     }, [cari]);
 
     const bukaTiket = (id: number) => router.visit(`/petugas/tiket/${id}`);
+    const kepalaUrut = { urutan: { urut: filter.urut, arah: filter.arah }, onUrut: terapkan };
     const adaSaringan = !!(filter.q || filter.darurat || filter.status || filter.prioritas || filter.dari || filter.sampai);
 
     const hapusSaringan = () => {
@@ -128,6 +153,8 @@ export default function DaftarTiket({ tiket, filter, jumlah, darurat }: Props) {
                         </TautanTombol>
                     }
                 />
+
+                <PesanSukses pesan={sukses} />
 
                 {darurat.terbuka > 0 && !filter.darurat && (
                     <Pemberitahuan
@@ -159,6 +186,8 @@ export default function DaftarTiket({ tiket, filter, jumlah, darurat }: Props) {
                         Menampilkan tiket darurat yang masih terbuka.
                     </Pemberitahuan>
                 )}
+
+                <AgendaHariIni item={agenda} />
 
                 <div className="flex flex-col gap-3">
                     <Tab
@@ -258,94 +287,135 @@ export default function DaftarTiket({ tiket, filter, jumlah, darurat }: Props) {
                                 </KeadaanKosong>
                             )
                         ) : (
-                            <Tabel>
-                                <KepalaTabel>
-                                    <Th>Nomor</Th>
-                                    <Th className="hidden md:table-cell">Masuk</Th>
-                                    <Th>Unit</Th>
-                                    <Th>Keluhan</Th>
-                                    <Th>Prioritas</Th>
-                                    <Th className="hidden md:table-cell">
-                                        <span className="sr-only">Kanal</span>
-                                    </Th>
-                                    <Th>Status</Th>
-                                    <Th className="hidden lg:table-cell">Petugas</Th>
-                                </KepalaTabel>
-                                <IsiTabel>
-                                    {tiket.data.map((t) => {
-                                        // Tiket ditutup diredupkan supaya yang masih perlu ditangani lebih menonjol.
-                                        const redup = t.status === 'ditutup';
-                                        const teks = (biasa: string) => (redup ? 'text-gray-500 group-hover:text-gray-800 group-focus-within:text-gray-800' : biasa);
-
-                                        return (
-                                            <Baris key={t.id} onClick={() => bukaTiket(t.id)} className="group">
-                                                <Td className={cn('whitespace-nowrap', t.status === 'baru' && 'shadow-[inset_3px_0_0_var(--color-blue-500)]')}>
-                                                    <Link
-                                                        href={`/petugas/tiket/${t.id}`}
-                                                        onClick={(e) => e.stopPropagation()}
-                                                        className="font-semibold text-brand tabular-nums underline-offset-2 hover:text-brand-tua hover:underline"
-                                                    >
-                                                        {t.nomor}
-                                                    </Link>
-                                                </Td>
-                                                <Td className={cn('hidden whitespace-nowrap md:table-cell', teks('text-gray-700'))}>
-                                                    <div className="tabular-nums">{t.masuk}</div>
-                                                    {t.sejak && <div className="text-sm text-amber-700">{t.sejak}</div>}
-                                                </Td>
-                                                <Td className={cn('min-w-28 font-medium', teks('text-gray-800'))}>{t.unit}</Td>
-                                                <Td className="max-w-60">
-                                                    <div className="flex min-w-0 items-center gap-1.5">
-                                                        {t.pemeliharaan && <Penanda ukuran="xs">Pemeliharaan</Penanda>}
-                                                        <span className={cn('truncate', teks('text-gray-700'))} title={t.keluhan}>
-                                                            {t.keluhan}
-                                                        </span>
-                                                    </div>
-                                                </Td>
-                                                <Td>
-                                                    <PrioritasBadge prioritas={t.prioritas} redup={redup} />
-                                                </Td>
-                                                <Td className={cn('hidden md:table-cell', redup && 'text-gray-500')}>
-                                                    <KanalIkon kanal={t.kanal} />
-                                                </Td>
-                                                <Td>
+                            <>
+                                <PilihUrut pilihan={PILIHAN_URUT} {...kepalaUrut} />
+                                <Tabel>
+                                    <KepalaTabel>
+                                        <ThUrut kolom="nomor" {...kepalaUrut}>
+                                            Nomor
+                                        </ThUrut>
+                                        <ThUrut kolom="masuk" arahAwal="turun" className="hidden md:table-cell" {...kepalaUrut}>
+                                            Masuk
+                                        </ThUrut>
+                                        <ThUrut kolom="unit" className="hidden sm:table-cell" {...kepalaUrut}>
+                                            Unit
+                                        </ThUrut>
+                                        <ThUrut kolom="keluhan" {...kepalaUrut}>
+                                            Keluhan
+                                        </ThUrut>
+                                        <ThUrut kolom="prioritas" arahAwal="turun" className="hidden sm:table-cell" {...kepalaUrut}>
+                                            Prioritas
+                                        </ThUrut>
+                                        <ThUrut kolom="kanal" className="hidden md:table-cell" {...kepalaUrut}>
+                                            Kanal
+                                        </ThUrut>
+                                        <ThUrut kolom="status" className="hidden sm:table-cell" {...kepalaUrut}>
+                                            Status
+                                        </ThUrut>
+                                        <ThUrut kolom="petugas" className="hidden lg:table-cell" {...kepalaUrut}>
+                                            Petugas
+                                        </ThUrut>
+                                    </KepalaTabel>
+                                    <IsiTabel>
+                                        {tiket.data.map((t) => {
+                                            // Tiket ditutup diredupkan supaya yang masih perlu ditangani lebih menonjol.
+                                            const redup = t.status === 'ditutup';
+                                            const tombolTerima = t.status === 'baru' && (
+                                                <Tombol
+                                                    varian="kedua"
+                                                    ukuran="sm"
+                                                    aria-label={`Terima tiket ${t.nomor}`}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setAkanDiterima(t);
+                                                    }}
+                                                >
+                                                    Terima
+                                                </Tombol>
+                                            );
+                                            const teks = (biasa: string) => (redup ? 'text-gray-500 group-hover:text-gray-800 group-focus-within:text-gray-800' : biasa);
+                                            const lencanaPrioritas = <PrioritasBadge prioritas={t.prioritas} redup={redup} />;
+                                            const isiStatus = (
+                                                <>
                                                     <StatusTiketBadge status={t.status} />
                                                     {t.menungguSukuCadang && (
-                                                        <div className="mt-1 flex items-center gap-1 text-sm whitespace-nowrap text-gray-500">
+                                                        <div className="flex items-center gap-1 text-sm whitespace-nowrap text-gray-500 sm:mt-1">
                                                             <Package className="size-3.5" aria-hidden="true" />
                                                             Menunggu suku cadang
                                                         </div>
                                                     )}
                                                     {t.jadwal && (
-                                                        <div className="mt-1 flex items-center gap-1 text-sm whitespace-nowrap text-gray-500">
+                                                        <div className="flex items-center gap-1 text-sm whitespace-nowrap text-gray-500 sm:mt-1">
                                                             <CalendarDays className="size-3.5" aria-hidden="true" />
                                                             {t.jadwal}
                                                         </div>
                                                     )}
-                                                </Td>
-                                                <Td className="hidden whitespace-nowrap lg:table-cell">
-                                                    {t.petugas ? (
-                                                        <span className="inline-flex items-center gap-2">
-                                                            <AvatarInisial nama={t.petugas} />
-                                                            <span className={teks('text-gray-800')}>
-                                                                {t.petugas}
-                                                                {t.milikSaya && <span className="text-gray-500"> (saya)</span>}
+                                                </>
+                                            );
+
+                                            return (
+                                                <Baris key={t.id} onClick={() => bukaTiket(t.id)} className="group">
+                                                    <Td className={cn('whitespace-nowrap max-sm:align-top', t.status === 'baru' && 'shadow-[inset_3px_0_0_var(--color-blue-500)]')}>
+                                                        <Link
+                                                            href={`/petugas/tiket/${t.id}`}
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className="font-semibold text-brand tabular-nums underline-offset-2 hover:text-brand-tua hover:underline"
+                                                        >
+                                                            {t.nomor}
+                                                        </Link>
+                                                        <div className={cn('text-sm whitespace-normal sm:hidden', teks('text-gray-700'))}>{t.unit}</div>
+                                                        {/* Kolom Petugas, tempat tombol ini di layar lebar, disembunyikan di layar sempit. */}
+                                                        {tombolTerima && <div className="mt-1.5 lg:hidden">{tombolTerima}</div>}
+                                                    </Td>
+                                                    <Td className={cn('hidden whitespace-nowrap md:table-cell', teks('text-gray-700'))}>
+                                                        <div className="tabular-nums">{t.masuk}</div>
+                                                        {t.sejak && <div className="text-sm text-amber-700">{t.sejak}</div>}
+                                                    </Td>
+                                                    <Td className={cn('hidden min-w-28 font-medium sm:table-cell', teks('text-gray-800'))}>{t.unit}</Td>
+                                                    <Td className="max-sm:w-full max-sm:max-w-0 max-sm:align-top sm:max-w-48">
+                                                        <div className="flex min-w-0 items-center gap-1.5 max-sm:flex-wrap">
+                                                            {t.pemeliharaan && <Penanda ukuran="xs">Pemeliharaan</Penanda>}
+                                                            <span className={cn('max-sm:line-clamp-2 sm:truncate', teks('text-gray-700'))} title={t.keluhan}>
+                                                                {t.keluhan}
                                                             </span>
-                                                        </span>
-                                                    ) : (
-                                                        <span className="text-gray-500">Belum ada</span>
-                                                    )}
-                                                </Td>
-                                            </Baris>
-                                        );
-                                    })}
-                                </IsiTabel>
-                            </Tabel>
+                                                        </div>
+                                                        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                                                            {lencanaPrioritas}
+                                                            {isiStatus}
+                                                        </div>
+                                                    </Td>
+                                                    <Td className="hidden sm:table-cell">{lencanaPrioritas}</Td>
+                                                    <Td className={cn('hidden md:table-cell', redup && 'text-gray-500')}>
+                                                        <KanalIkon kanal={t.kanal} />
+                                                    </Td>
+                                                    <Td className="hidden sm:table-cell">{isiStatus}</Td>
+                                                    <Td className="hidden whitespace-nowrap lg:table-cell">
+                                                        {t.petugas ? (
+                                                            <span className="inline-flex items-center gap-2">
+                                                                <AvatarInisial nama={t.petugas} />
+                                                                <span className={teks('text-gray-800')}>
+                                                                    {t.petugas}
+                                                                    {t.milikSaya && <span className="text-gray-500"> (saya)</span>}
+                                                                </span>
+                                                            </span>
+                                                        ) : (
+                                                            (tombolTerima || <span className="text-gray-500">Belum ada</span>)
+                                                        )}
+                                                    </Td>
+                                                </Baris>
+                                            );
+                                        })}
+                                    </IsiTabel>
+                                </Tabel>
+                            </>
                         )}
 
                         <Paginasi data={tiket} satuan="tiket" />
                     </KartuDaftar>
                 </div>
             </div>
+
+            <DialogTerima tiket={akanDiterima} tanggalKerjaBerikutnya={tanggalKerjaBerikutnya} onTutup={() => setAkanDiterima(null)} />
         </>
     );
 }

@@ -6,15 +6,24 @@ import { Isian } from '@/components/ui-layanan/isian';
 import { KartuDaftar, KartuForm } from '@/components/ui-layanan/kartu';
 import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
 import { PesanSukses } from '@/components/ui-layanan/pesan';
-import { Baris, BarisKosong, IsiTabel, KepalaTabel, Tabel, Td, Th } from '@/components/ui-layanan/tabel';
+import { Baris, BarisKosong, IsiTabel, KepalaTabel, Tabel, Td, Th, ThUrut } from '@/components/ui-layanan/tabel';
 import { Tombol } from '@/components/ui-layanan/tombol';
+import { useUrut } from '@/lib/urut';
 import type { SharedProps } from '@/types/layanan';
 
 type Unit = { id: number; nama: string; lokasi: string | null; users: { id: number; email: string }[] };
 
+const NILAI_URUT: Record<string, (u: Unit) => string | null> = {
+    nama: (u) => u.nama,
+    lokasi: (u) => u.lokasi,
+    akun: (u) => u.users[0]?.email ?? null,
+};
+
 export default function PengaturanUnit({ daftarUnit }: { daftarUnit: Unit[] }) {
     const { sukses } = usePage<SharedProps>().props;
     const [idDiubah, setIdDiubah] = useState<number | null>(null);
+    const { hasil, urutan, setUrutan } = useUrut(daftarUnit, NILAI_URUT);
+    const kepalaUrut = { urutan, onUrut: setUrutan };
     const form = useForm({ nama: '', lokasi: '' });
 
     const bukaForm = (unit?: Unit) => {
@@ -60,16 +69,22 @@ export default function PengaturanUnit({ daftarUnit }: { daftarUnit: Unit[] }) {
                 <KartuDaftar>
                     <Tabel>
                         <KepalaTabel>
-                            <Th>Nama unit</Th>
-                            <Th>Lokasi</Th>
-                            <Th>Akun unit</Th>
+                            <ThUrut kolom="nama" {...kepalaUrut}>
+                                Nama unit
+                            </ThUrut>
+                            <ThUrut kolom="lokasi" {...kepalaUrut}>
+                                Lokasi
+                            </ThUrut>
+                            <ThUrut kolom="akun" {...kepalaUrut}>
+                                Akun unit
+                            </ThUrut>
                             <Th>
                                 <span className="sr-only">Aksi</span>
                             </Th>
                         </KepalaTabel>
                         <IsiTabel>
                             {daftarUnit.length === 0 && <BarisKosong kolom={4}>Belum ada unit. Isi form Tambah unit untuk mulai.</BarisKosong>}
-                            {daftarUnit.map((u) => (
+                            {hasil.map((u) => (
                                 <Baris key={u.id} className={idDiubah === u.id ? 'bg-brand-pudar' : ''}>
                                     <Td className="font-medium text-gray-800">{u.nama}</Td>
                                     <Td>{u.lokasi ?? '–'}</Td>

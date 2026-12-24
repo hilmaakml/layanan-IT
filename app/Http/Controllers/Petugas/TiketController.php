@@ -10,7 +10,9 @@ use App\Models\Tiket;
 use App\Actions\TerimaTiket;
 use App\Http\Requests\TerimaTiketRequest;
 use App\Support\HariKerja;
+use App\Support\Pencarian;
 use App\Support\RiwayatPetugas;
+use App\Support\Urutan;
 use App\Actions\SelesaikanTiket;
 use App\Enums\KejadianRiwayat;
 use App\Http\Requests\SelesaikanTiketRequest;
@@ -22,6 +24,7 @@ use App\Http\Requests\TungguSukuCadangRequest;
 use App\Enums\Peran;
 use App\Http\Requests\AlihkanTiketRequest;
 use App\Http\Requests\UbahPenangananRequest;
+use App\Models\Unit;
 use App\Models\User;
 use App\Enums\JenisTiket;
 use Carbon\CarbonInterface;
@@ -36,6 +39,12 @@ use Inertia\Response;
 class TiketController extends Controller
 {
     private const DAFTAR_TAB = ['terbuka', 'semua', 'baru', 'diproses', 'selesai', 'saya'];
+
+    private const KOLOM_URUT = ['nomor', 'masuk', 'unit', 'keluhan', 'prioritas', 'kanal', 'status', 'petugas'];
+
+    private const CARI_LONGGAR = ['nomor', 'nama_pelapor', 'unit.nama', 'jenisKeluhan.nama'];
+
+    private const CARI_PERSIS = ['deskripsi'];
 
     public function index(Request $request): Response
     {
@@ -55,9 +64,14 @@ class TiketController extends Controller
         $kataCari = Str::lower($cari);
         $statusDariCari = StatusTiket::tryFrom($kataCari);
         $prioritasDariCari = Prioritas::tryFrom($kataCari);
+        $cocokLabel = fn (Builder $q) => $q
+            ->when($statusDariCari, fn (Builder $q, StatusTiket $s) => $q->orWhere('status', $s))
+            ->when($prioritasDariCari, fn (Builder $q, Prioritas $p) => $q->orWhere('prioritas', $p));
+
+        $urutan = Urutan::dari($request, self::KOLOM_URUT);
 
         $tiket = Tiket::query()
-            ->with(['unit:id,nama', 'penanggungJawab:id,name'])
+            ->with(['unit:id,nama', 'penanggungJawab:id,name', 'jenisKeluhan:id,prioritas_bawaan'])
             ->when($tab === 'terbuka', fn (Builder $q) => $q->whereIn('status', [...$statusTerbuka, StatusTiket::Selesai]))
             ->when($tab === 'baru', fn (Builder $q) => $q->where('status', StatusTiket::Baru))
             ->when($tab === 'diproses', fn (Builder $q) => $q->where('status', StatusTiket::Diproses))
@@ -68,20 +82,16 @@ class TiketController extends Controller
             ->when($hanyaDarurat, fn (Builder $q) => $q
                 ->where('prioritas', Prioritas::Darurat)
                 ->whereIn('status', $statusTerbuka))
-            ->when($cari !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
-                ->where('nomor', 'like', "%{$cari}%")
-                ->orWhere('deskripsi', 'like', "%{$cari}%")
-                ->orWhere('nama_pelapor', 'like', "%{$cari}%")
-                ->orWhereHas('unit', fn (Builder $u) => $u->where('nama', 'like', "%{$cari}%"))
-                ->orWhereHas('jenisKeluhan', fn (Builder $j) => $j->where('nama', 'like', "%{$cari}%"))
-                ->when($statusDariCari, fn (Builder $q, StatusTiket $s) => $q->orWhere('status', $s))
-                ->when($prioritasDariCari, fn (Builder $q, Prioritas $p) => $q->orWhere('prioritas', $p))))
+            ->when($cari !== '', fn (Builder $q) => Pencarian::terapkan($q, $cari, self::CARI_LONGGAR, self::CARI_PERSIS, $cocokLabel))
             ->when($saringStatus, fn (Builder $q, StatusTiket $s) => $q->where('status', $s))
             ->when($saringPrioritas, fn (Builder $q, Prioritas $p) => $q->where('prioritas', $p))
             ->when($dari, fn (Builder $q, string $t) => $q->whereDate('created_at', '>=', $t))
             ->when($sampai, fn (Builder $q, string $t) => $q->whereDate('created_at', '<=', $t))
-            ->orderByRaw("CASE status WHEN 'baru' THEN 0 WHEN 'diproses' THEN 1 WHEN 'selesai' THEN 2 ELSE 3 END")
-            ->orderByRaw("CASE WHEN prioritas = 'darurat' THEN 0 ELSE 1 END")
+            ->tap(fn (Builder $q) => $this->urutkan($q, $urutan))
+            ->when(! $urutan->aktif() && $cari !== '', fn (Builder $q) => Pencarian::dahulukanPersis($q, $cari, [...self::CARI_LONGGAR, ...self::CARI_PERSIS], $cocokLabel))
+            ->when(! $urutan->aktif(), fn (Builder $q) => $q
+                ->orderByRaw(Urutan::menurutEnum('status', StatusTiket::cases()))
+                ->orderByRaw("CASE WHEN prioritas = 'darurat' THEN 0 ELSE 1 END"))
             ->latest()
             ->latest('id')
             ->paginate(15)
@@ -96,6 +106,7 @@ class TiketController extends Controller
                 'unit' => $t->unit?->nama ?? '–',
                 'keluhan' => Str::limit($t->deskripsi, 100),
                 'prioritas' => $t->prioritas->value,
+                'prioritasDariJenis' => $t->jenisKeluhan?->prioritas_bawaan === $t->prioritas,
                 'kanal' => $t->kanal?->value,
                 'status' => $t->status->value,
                 'menungguSukuCadang' => $t->menunggu_suku_cadang_sejak !== null,
@@ -124,7 +135,11 @@ class TiketController extends Controller
                 'prioritas' => $saringPrioritas?->value ?? '',
                 'dari' => $dari ?? '',
                 'sampai' => $sampai ?? '',
+                'urut' => $urutan->kolom,
+                'arah' => $urutan->arah,
             ],
+            'agenda' => $this->agenda($user),
+            'tanggalKerjaBerikutnya' => HariKerja::berikutnya(today())->toDateString(),
             'jumlah' => [
                 'terbuka' => (int) (($perStatus['baru'] ?? 0) + ($perStatus['diproses'] ?? 0) + ($perStatus['selesai'] ?? 0)),
                 'semua' => (int) $perStatus->sum(),
@@ -140,6 +155,54 @@ class TiketController extends Controller
                 'tanpaPetugas' => (clone $darurat)->whereNull('penanggung_jawab_id')->count(),
             ],
         ]);
+    }
+
+    /** Baris tanpa unit, kanal, atau petugas selalu di akhir, ke arah mana pun kolomnya diurutkan. */
+    private function urutkan(Builder $query, Urutan $urutan): void
+    {
+        $arah = $urutan->sql();
+
+        match ($urutan->kolom) {
+            'nomor' => $query->orderBy('nomor', $arah),
+            'masuk' => $query->orderBy('created_at', $arah),
+            'unit' => $query->orderByRaw('unit_id is null')
+                ->orderBy(Unit::select('nama')->whereColumn('unit.id', 'tiket.unit_id'), $arah),
+            'keluhan' => $query->orderBy('deskripsi', $arah),
+            'prioritas' => $query->orderByRaw(Urutan::menurutEnum('prioritas', array_reverse(Prioritas::cases()))." {$arah}"),
+            'kanal' => $query->orderByRaw('kanal is null')->orderBy('kanal', $arah),
+            'status' => $query->orderByRaw(Urutan::menurutEnum('status', StatusTiket::cases())." {$arah}"),
+            'petugas' => $query->orderByRaw('penanggung_jawab_id is null')
+                ->orderBy(User::select('name')->whereColumn('users.id', 'tiket.penanggung_jawab_id'), $arah),
+            default => null,
+        };
+    }
+
+    /** Jadwal lama yang belum diselesaikan ikut tampil supaya tidak terlupakan. */
+    private function agenda(User $user): array
+    {
+        return Tiket::query()
+            ->with(['unit:id,nama', 'jenisKeluhan:id,nama', 'penanggungJawab:id,name'])
+            ->where('status', StatusTiket::Diproses)
+            ->where('cara_penanganan', CaraPenanganan::HariBerikutnya)
+            ->whereDate('tanggal_jadwal', '<=', today())
+            ->orderBy('tanggal_jadwal')
+            ->orderByRaw(Urutan::menurutEnum('prioritas', Prioritas::cases()))
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Tiket $t) => [
+                'id' => $t->id,
+                'nomor' => $t->nomor,
+                'ringkasan' => $t->jenisKeluhan?->nama ?? Str::limit($t->deskripsi, 80),
+                'unit' => $t->unit?->nama,
+                'prioritas' => $t->prioritas->value,
+                'petugas' => $t->penanggungJawab?->name,
+                'milikSaya' => $t->penanggung_jawab_id === $user->id,
+                'menungguSukuCadang' => $t->menunggu_suku_cadang_sejak !== null,
+                'terlewatDari' => $t->tanggal_jadwal->isBefore(today())
+                    ? $t->tanggal_jadwal->translatedFormat('l, j M')
+                    : null,
+            ])
+            ->all();
     }
 
     /** Tanggal Y-m-d yang benar-benar ada di kalender, selain itu null. */
@@ -239,7 +302,7 @@ class TiketController extends Controller
     {
         $aksi->handle($tiket, $request->user(), $request->validated());
 
-        return back()->with('sukses', 'Tiket diterima. Kamu sekarang penanggung jawabnya.');
+        return back()->with('sukses', "Tiket {$tiket->nomor} diterima. Kamu sekarang penanggung jawabnya.");
     }
 
     public function formSelesaikan(Request $request, Tiket $tiket): Response|RedirectResponse

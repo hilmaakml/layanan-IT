@@ -295,7 +295,7 @@ export default function CatatTiket({ daftarUnit, daftarKategori, daftarAset, ter
 
                     {(jenis || tidakAdaDiDaftar) && (
                         <div id="bidang-prioritas" className="flex flex-col gap-2">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                                 <span className="text-gray-800">Prioritas:</span>
                                 <PrioritasBadge prioritas={prioritasBerlaku} />
                                 {prioritasDiubah && (
@@ -306,9 +306,6 @@ export default function CatatTiket({ daftarUnit, daftarKategori, daftarAset, ter
                                         </Tombol>
                                     </>
                                 )}
-                                <span aria-hidden="true" className="text-gray-400">
-                                    ·
-                                </span>
                                 <Tombol varian="teks" onClick={() => setPilihPrioritasTerbuka((v) => !v)} aria-expanded={pilihPrioritasTerbuka}>
                                     {pilihPrioritasTerbuka ? 'Tutup' : 'Ubah'}
                                 </Tombol>

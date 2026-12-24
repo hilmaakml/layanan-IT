@@ -15,7 +15,7 @@ export function Tab({ label, item, pertahankanGulir = false, className }: { labe
                     preserveScroll={pertahankanGulir}
                     aria-current={t.aktif ? 'page' : undefined}
                     className={cn(
-                        'tinggi-kontrol flex shrink-0 items-center gap-2 border-b-2 px-2.5 whitespace-nowrap transition-colors',
+                        'tinggi-kontrol flex shrink-0 items-center gap-2 border-b-2 px-2.5 -outline-offset-2 whitespace-nowrap transition-colors',
                         t.aktif ? 'border-brand font-semibold text-gray-900' : 'border-transparent text-gray-600 hover:border-gray-300 hover:text-gray-900',
                     )}
                 >

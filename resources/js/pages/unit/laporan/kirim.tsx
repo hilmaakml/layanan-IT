@@ -5,6 +5,7 @@ import { Input, Textarea } from '@/components/ui-layanan/input';
 import { InputCari } from '@/components/ui-layanan/input-cari';
 import { Isian, KelompokPilihan, kelasLabel, Petunjuk } from '@/components/ui-layanan/isian';
 import { KartuForm } from '@/components/ui-layanan/kartu';
+import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
 import { KotakSaran } from '@/components/ui-layanan/kotak-saran';
 import { NilaiTerkunci } from '@/components/ui-layanan/nilai-terkunci';
 import { Pemberitahuan } from '@/components/ui-layanan/pesan';
@@ -130,6 +131,8 @@ export default function KirimLaporan({ daftarKategori, perkiraan, diLuarJamKerja
             <Head title="Kirim laporan" />
 
             <div className="flex flex-col gap-4">
+                <KepalaHalaman judul="Kirim laporan" />
+
                 {diLuarJamKerja && (
                     <Pemberitahuan role="status">
                         Saat ini di luar jam kerja. Laporan akan ditangani hari kerja berikutnya. Untuk masalah darurat, hubungi TI lewat {telepon}.

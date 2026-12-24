@@ -11,6 +11,7 @@ use App\Models\Kategori;
 use App\Models\Pengaturan;
 use App\Models\Tiket;
 use App\Support\HariKerja;
+use App\Support\Urutan;
 use App\Actions\KonfirmasiPenyelesaian;
 use App\Actions\TolakPenyelesaian;
 use App\Enums\Kanal;
@@ -18,6 +19,7 @@ use App\Enums\KejadianRiwayat;
 use App\Enums\JenisTiket;
 use App\Http\Requests\TolakPenyelesaianRequest;
 use App\Models\RiwayatTiket;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
@@ -27,11 +29,13 @@ use Inertia\Response;
 
 class LaporanController extends Controller
 {
+    private const PILIHAN_URUT = ['terbaru', 'terlama', 'status', 'keluhan'];
 
     public function index(Request $request): Response
     {
         $unitId = $request->user()->unit_id;
         $jumlah = min(max($request->integer('jumlah', 10), 10), 200);
+        $urut = in_array($request->query('urut'), self::PILIHAN_URUT, true) ? $request->query('urut') : 'terbaru';
 
         $dasar = Tiket::query()
             ->where('unit_id', $unitId)
@@ -45,6 +49,14 @@ class LaporanController extends Controller
 
         $lainnya = (clone $dasar)
             ->where('status', '!=', StatusTiket::Selesai)
+            ->tap(fn (Builder $q) => match ($urut) {
+                'terlama' => $q->oldest()->oldest('id'),
+                'status' => $q->orderByRaw(Urutan::menurutEnum('status', StatusTiket::cases())),
+                'keluhan' => $q->orderByRaw(
+                    'COALESCE((SELECT nama FROM jenis_keluhan WHERE jenis_keluhan.id = tiket.jenis_keluhan_id), deskripsi)'
+                ),
+                default => null,
+            })
             ->latest()
             ->latest('id')
             ->limit($jumlah + 1)
@@ -55,6 +67,7 @@ class LaporanController extends Controller
             'laporan' => $lainnya->take($jumlah)->map(fn (Tiket $t) => $this->ringkas($t))->values(),
             'adaLagi' => $lainnya->count() > $jumlah,
             'jumlah' => $jumlah,
+            'urut' => $urut,
             'jumlahBerjalan' => Tiket::where('unit_id', $unitId)
                 ->where('jenis', JenisTiket::Perbaikan)
                 ->whereIn('status', [StatusTiket::Baru, StatusTiket::Diproses, StatusTiket::Selesai])

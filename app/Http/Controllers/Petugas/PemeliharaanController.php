@@ -12,6 +12,8 @@ use App\Models\Aset;
 use App\Models\JadwalPemeliharaan;
 use App\Models\Tiket;
 use App\Models\Unit;
+use App\Models\User;
+use App\Support\Urutan;
 use App\Actions\CatatPemeliharaanManual;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -22,6 +24,8 @@ use Inertia\Response;
 
 class PemeliharaanController extends Controller
 {
+    private const KOLOM_URUT_RIWAYAT = ['tanggal', 'aset', 'unit', 'kegiatan', 'petugas'];
+
     public function index(Request $request): Response|RedirectResponse
     {
         // Tautan "Atur jadwal" dari detail aset: arahkan ke form yang sesuai.
@@ -38,16 +42,19 @@ class PemeliharaanController extends Controller
         $kategori = trim((string) $request->query('kategori', ''));
         $dari = $request->date('dari');
         $sampai = $request->date('sampai');
+        $urutan = Urutan::dari($request, self::KOLOM_URUT_RIWAYAT);
 
         return Inertia::render('petugas/pemeliharaan/index', [
             'jadwal' => $this->kelompokJadwal(),
-            'riwayat' => $tab === 'riwayat' ? $this->riwayat($dari, $sampai, $unitId, $kategori) : null,
+            'riwayat' => $tab === 'riwayat' ? $this->riwayat($dari, $sampai, $unitId, $kategori, $urutan) : null,
             'filter' => [
                 'tab' => $tab,
                 'dari' => $dari?->toDateString() ?? '',
                 'sampai' => $sampai?->toDateString() ?? '',
                 'unit' => $unitId,
                 'kategori' => $kategori,
+                'urut' => $urutan->kolom,
+                'arah' => $urutan->arah,
             ],
             'daftarAset' => $this->daftarAset(),
             'daftarUnit' => Unit::orderBy('nama')->get(['id', 'nama']),
@@ -198,8 +205,10 @@ class PemeliharaanController extends Controller
         return $kelompok;
     }
 
-    private function riwayat($dari, $sampai, ?int $unitId, string $kategori)
+    private function riwayat($dari, $sampai, ?int $unitId, string $kategori, Urutan $urutan)
     {
+        $arah = $urutan->sql();
+
         return Tiket::query()
             ->where('jenis', JenisTiket::Pemeliharaan)
             ->whereNotNull('waktu_selesai')
@@ -208,7 +217,19 @@ class PemeliharaanController extends Controller
             ->when($sampai, fn (Builder $q, $d) => $q->whereDate('waktu_selesai', '<=', $d))
             ->when($unitId, fn (Builder $q, int $id) => $q->where('unit_id', $id))
             ->when($kategori !== '', fn (Builder $q) => $q->whereHas('aset', fn (Builder $a) => $a->where('kategori', $kategori)))
+            ->tap(fn (Builder $q) => match ($urutan->kolom) {
+                'tanggal' => $q->orderBy('waktu_selesai', $arah),
+                'aset' => $q->orderByRaw('aset_id is null')
+                    ->orderBy(Aset::select('kode_inventaris')->whereColumn('aset.id', 'tiket.aset_id'), $arah),
+                'unit' => $q->orderByRaw('unit_id is null')
+                    ->orderBy(Unit::select('nama')->whereColumn('unit.id', 'tiket.unit_id'), $arah),
+                'kegiatan' => $q->orderBy('deskripsi', $arah),
+                'petugas' => $q->orderByRaw('penanggung_jawab_id is null')
+                    ->orderBy(User::select('name')->whereColumn('users.id', 'tiket.penanggung_jawab_id'), $arah),
+                default => null,
+            })
             ->latest('waktu_selesai')
+            ->latest('id')
             ->paginate(20)
             ->withQueryString()
             ->through(fn (Tiket $t) => [

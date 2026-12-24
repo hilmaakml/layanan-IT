@@ -11,6 +11,8 @@ use App\Http\Requests\SimpanAsetRequest;
 use App\Models\Aset;
 use App\Models\Unit;
 use App\Models\Tiket;
+use App\Support\Pencarian;
+use App\Support\Urutan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +25,10 @@ class AsetController extends Controller
 {
     private const KATEGORI_UMUM = ['PC', 'Laptop', 'Monitor', 'Printer', 'Scanner', 'Switch', 'Router', 'Access point', 'Server', 'UPS'];
 
+    private const KOLOM_URUT = ['kode', 'nama', 'merek', 'unit', 'kondisi', 'status', 'tiket'];
+
+    private const KOLOM_CARI = ['kode_inventaris', 'nama', 'merek_tipe', 'nomor_seri', 'lokasi', 'unit.nama'];
+
     public function index(Request $request): Response
     {
         $cari = trim((string) $request->query('q', ''));
@@ -30,23 +36,18 @@ class AsetController extends Controller
         $unitId = $request->integer('unit') ?: null;
         $kondisi = KondisiAset::tryFrom((string) $request->query('kondisi'));
         $status = StatusAset::tryFrom((string) $request->query('status'));
-        $urutTiket = $request->query('urut') === 'tiket';
+        $urutan = Urutan::dari($request, self::KOLOM_URUT);
 
         $aset = Aset::query()
             ->with('unit:id,nama')
             ->withCount(['tiket as tiket_enam_bulan' => fn (Builder $q) => $q->where('created_at', '>=', now()->subMonths(6))])
-            ->when($cari !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
-                ->where('kode_inventaris', 'like', "%{$cari}%")
-                ->orWhere('nama', 'like', "%{$cari}%")
-                ->orWhere('merek_tipe', 'like', "%{$cari}%")
-                ->orWhere('nomor_seri', 'like', "%{$cari}%")
-                ->orWhere('lokasi', 'like', "%{$cari}%")
-                ->orWhereHas('unit', fn (Builder $u) => $u->where('nama', 'like', "%{$cari}%"))))
+            ->when($cari !== '', fn (Builder $q) => Pencarian::terapkan($q, $cari, self::KOLOM_CARI))
             ->when($kategori !== '', fn (Builder $q) => $q->where('kategori', $kategori))
             ->when($unitId, fn (Builder $q, int $id) => $q->where('unit_id', $id))
             ->when($kondisi, fn (Builder $q, KondisiAset $k) => $q->where('kondisi', $k))
             ->when($status, fn (Builder $q, StatusAset $s) => $q->where('status', $s))
-            ->when($urutTiket, fn (Builder $q) => $q->orderByDesc('tiket_enam_bulan'))
+            ->tap(fn (Builder $q) => $this->urutkan($q, $urutan))
+            ->when(! $urutan->aktif() && $cari !== '', fn (Builder $q) => Pencarian::dahulukanPersis($q, $cari, self::KOLOM_CARI))
             ->orderBy('kode_inventaris')
             ->paginate(20)
             ->withQueryString()
@@ -73,12 +74,32 @@ class AsetController extends Controller
                 'unit' => $unitId,
                 'kondisi' => $kondisi?->value ?? '',
                 'status' => $status?->value ?? '',
-                'urut' => $urutTiket ? 'tiket' : '',
+                'urut' => $urutan->kolom,
+                'arah' => $urutan->arah,
             ],
             'adaAset' => Aset::exists(),
             'jumlahSemua' => Aset::count(),
             ...$this->pilihan(),
         ]);
+    }
+
+    /** Aset tanpa merek atau tanpa unit selalu di akhir, ke arah mana pun kolomnya diurutkan. */
+    private function urutkan(Builder $query, Urutan $urutan): void
+    {
+        $arah = $urutan->sql();
+
+        match ($urutan->kolom) {
+            'kode' => $query->orderBy('kode_inventaris', $arah),
+            'nama' => $query->orderBy('nama', $arah),
+            'merek' => $query->orderByRaw('merek_tipe is null')->orderBy('merek_tipe', $arah),
+            'unit' => $query->orderByRaw('unit_id is null')
+                ->orderBy(Unit::select('nama')->whereColumn('unit.id', 'aset.unit_id'), $arah)
+                ->orderBy('lokasi', $arah),
+            'kondisi' => $query->orderByRaw(Urutan::menurutEnum('kondisi', KondisiAset::cases())." {$arah}"),
+            'status' => $query->orderByRaw(Urutan::menurutEnum('status', StatusAset::cases())." {$arah}"),
+            'tiket' => $query->orderBy('tiket_enam_bulan', $arah),
+            default => null,
+        };
     }
 
     public function create(): Response

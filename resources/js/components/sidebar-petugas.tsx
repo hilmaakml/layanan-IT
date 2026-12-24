@@ -84,12 +84,8 @@ export default function SidebarPetugas({
             lencana: lencana?.pemeliharaanTerlewat,
         },
         { href: '/petugas/dasbor', label: 'Dasbor', icon: ChartColumn },
+        { href: '/petugas/pengaturan', label: 'Pengaturan', icon: Settings },
     ];
-    const pengaturan: Menu = {
-        href: '/petugas/pengaturan',
-        label: 'Pengaturan',
-        icon: Settings,
-    };
 
     const aktif = (href: string) =>
         url === href ||
@@ -154,43 +150,29 @@ export default function SidebarPetugas({
                         terlipat={terlipat}
                     />
                 ))}
+                <Link
+                    href={logout()}
+                    method="post"
+                    as="button"
+                    title={terlipat ? 'Keluar' : undefined}
+                    aria-label="Keluar"
+                    className={`flex h-9 cursor-pointer items-center gap-2.5 rounded-sm text-left text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 ${
+                        terlipat ? 'w-10 justify-center' : 'px-2.5'
+                    }`}
+                >
+                    <LogOut className="size-[18px] shrink-0 text-gray-500" />
+                    {!terlipat && <span className="flex-1">Keluar</span>}
+                </Link>
             </nav>
 
-            <div
-                className={`mt-auto flex flex-col gap-2 ${terlipat ? 'items-center' : ''}`}
-            >
-                <div className="border-t border-gray-200 pt-2">
-                    <ItemMenu
-                        menu={pengaturan}
-                        aktif={aktif(pengaturan.href)}
-                        terlipat={terlipat}
-                    />
+            {!terlipat && (
+                <div className="mt-auto border-t border-gray-200 pt-3 pl-2.5">
+                    <div className="truncate font-semibold text-gray-800">
+                        {auth.user.name}
+                    </div>
+                    <div className="text-xs text-gray-500">Petugas TI</div>
                 </div>
-                <div
-                    className={`flex items-center gap-2 ${terlipat ? '' : 'pt-1 pl-2.5'}`}
-                >
-                    {!terlipat && (
-                        <div className="min-w-0 flex-1">
-                            <div className="truncate font-semibold text-gray-800">
-                                {auth.user.name}
-                            </div>
-                            <div className="text-xs text-gray-500">
-                                Petugas TI
-                            </div>
-                        </div>
-                    )}
-                    <Link
-                        href={logout()}
-                        method="post"
-                        as="button"
-                        title="Keluar"
-                        aria-label="Keluar"
-                        className="flex size-9 cursor-pointer items-center justify-center rounded-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-                    >
-                        <LogOut className="size-[18px]" />
-                    </Link>
-                </div>
-            </div>
+            )}
         </aside>
     );
 }

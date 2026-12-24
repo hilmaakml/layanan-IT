@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { Select } from '@/components/ui-layanan/input';
 import { KartuDaftar, kelasKartu } from '@/components/ui-layanan/kartu';
 import { KeadaanKosong } from '@/components/ui-layanan/keadaan-kosong';
 import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
@@ -21,18 +22,26 @@ type Props = {
     laporan: Laporan[];
     adaLagi: boolean;
     jumlah: number;
+    urut: string;
     jumlahBerjalan: number;
 };
 
-export default function LaporanSaya({ perluKonfirmasi, laporan, adaLagi, jumlah, jumlahBerjalan }: Props) {
+const PILIHAN_URUT = [
+    { nilai: 'terbaru', label: 'Terbaru dulu' },
+    { nilai: 'terlama', label: 'Terlama dulu' },
+    { nilai: 'status', label: 'Menurut status' },
+    { nilai: 'keluhan', label: 'Menurut keluhan' },
+];
+
+export default function LaporanSaya({ perluKonfirmasi, laporan, adaLagi, jumlah, urut, jumlahBerjalan }: Props) {
     const kosong = perluKonfirmasi.length === 0 && laporan.length === 0;
     const keduanya = perluKonfirmasi.length > 0 && laporan.length > 0;
 
-    const muatLagi = () => {
+    const muat = (ubah: { jumlah?: number; urut?: string }) => {
         router.get(
             '/unit/laporan',
-            { jumlah: jumlah + 10 },
-            { preserveScroll: true, preserveState: true, replace: true, only: ['laporan', 'adaLagi', 'jumlah'] },
+            { jumlah, urut, ...ubah },
+            { preserveScroll: true, preserveState: true, replace: true, only: ['laporan', 'adaLagi', 'jumlah', 'urut'] },
         );
     };
 
@@ -96,7 +105,18 @@ export default function LaporanSaya({ perluKonfirmasi, laporan, adaLagi, jumlah,
                     )}
 
                     {laporan.length > 0 && (
-                        <KartuDaftar judul={perluKonfirmasi.length > 0 ? 'Laporan lainnya' : 'Semua laporan'}>
+                        <KartuDaftar
+                            judul={perluKonfirmasi.length > 0 ? 'Laporan lainnya' : 'Semua laporan'}
+                            aksi={
+                                <Select varian="saring" aria-label="Urutkan laporan" value={urut} onChange={(e) => muat({ urut: e.target.value })}>
+                                    {PILIHAN_URUT.map((p) => (
+                                        <option key={p.nilai} value={p.nilai}>
+                                            {p.label}
+                                        </option>
+                                    ))}
+                                </Select>
+                            }
+                        >
                             <ul className="divide-y divide-gray-100">
                                 {laporan.map((l) => (
                                     <li key={l.id}>
@@ -120,7 +140,7 @@ export default function LaporanSaya({ perluKonfirmasi, laporan, adaLagi, jumlah,
                             </ul>
                             {adaLagi && (
                                 <div className="border-t border-gray-200 p-3 text-center">
-                                    <Tombol varian="kedua" ikon={ChevronDown} onClick={muatLagi}>
+                                    <Tombol varian="kedua" ikon={ChevronDown} onClick={() => muat({ jumlah: jumlah + 10 })}>
                                         Muat lebih banyak
                                     </Tombol>
                                 </div>

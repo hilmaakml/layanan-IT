@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, CheckCircle2, Footprints, Globe, Minus, MessageCircle, Phone, Ticket, Timer, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
     Bar,
     BarChart,
@@ -18,7 +18,8 @@ import {
 import { Select } from '@/components/ui-layanan/input';
 import { Kartu, KartuDaftar } from '@/components/ui-layanan/kartu';
 import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
-import { Baris, BarisKosong, IsiTabel, KepalaTabel, Tabel, Td, Th } from '@/components/ui-layanan/tabel';
+import { Baris, BarisKosong, IsiTabel, KepalaTabel, Tabel, Td, ThUrut } from '@/components/ui-layanan/tabel';
+import { useUrut } from '@/lib/urut';
 import { cn } from '@/lib/utils';
 import type { Kanal } from '@/types/layanan';
 
@@ -50,6 +51,13 @@ const KANAL: Record<Kanal, { warna: string; Icon: LucideIcon }> = {
     whatsapp: { warna: '#16a34a', Icon: MessageCircle },
     kunjungan: { warna: '#6b7280', Icon: Footprints },
     web: { warna: '#3758f9', Icon: Globe },
+};
+
+const NILAI_URUT_ASET: Record<string, (a: Props['asetTeratas'][number] & { peringkat: number }) => string | number | null> = {
+    peringkat: (a) => a.peringkat,
+    aset: (a) => a.kode,
+    unit: (a) => a.unit,
+    tiket: (a) => a.jumlah,
 };
 
 const angkaId = (n: number) => n.toLocaleString('id-ID');
@@ -106,7 +114,7 @@ function KartuRingkasan({
             ) : (
                 <p className="text-2xl leading-8 font-semibold text-gray-900 tabular-nums">{nilai}</p>
             )}
-            <p className="flex items-center gap-1 text-sm text-gray-500">
+            <p className="flex flex-wrap items-center gap-x-1 text-sm text-gray-500">
                 {perbandingan ? (
                     <>
                         <span
@@ -120,10 +128,10 @@ function KartuRingkasan({
                             <IkonArah className="size-3.5" aria-hidden="true" />
                             {perbandingan.teks}
                         </span>
-                        <span className="truncate">dari {labelPembanding}</span>
+                        <span>dari {labelPembanding}</span>
                     </>
                 ) : (
-                    <span className="truncate" title={`Belum ada data ${labelPembanding}`}>
+                    <span title={`Belum ada data ${labelPembanding}`}>
                         Belum ada pembanding
                     </span>
                 )}
@@ -288,6 +296,10 @@ export default function Dasbor({ filter, rentang, daftarUnit, angka, pembanding,
         });
     };
 
+    const asetBerperingkat = useMemo(() => asetTeratas.map((a, i) => ({ ...a, peringkat: i + 1 })), [asetTeratas]);
+    const { hasil: asetTerurut, urutan, setUrutan } = useUrut(asetBerperingkat, NILAI_URUT_ASET);
+    const kepalaUrut = { urutan, onUrut: setUrutan };
+
     const s = pembanding.angka;
     const ringkasan: { ikon: LucideIcon; label: string; nilai: string | null; banding: ReturnType<typeof bandingkan>; penilaian: Penilaian }[] = [
         { ikon: Ticket, label: 'Tiket periode ini', nilai: angkaId(angka.total), banding: bandingkan(angka.total, s.total, 'persen'), penilaian: 'netral' },
@@ -373,18 +385,26 @@ export default function Dasbor({ filter, rentang, daftarUnit, angka, pembanding,
                 >
                     <Tabel>
                         <KepalaTabel>
-                            <Th className="w-10">#</Th>
-                            <Th>Aset</Th>
-                            <Th className="hidden sm:table-cell">Unit</Th>
-                            <Th className="text-right">Tiket</Th>
+                            <ThUrut kolom="peringkat" className="w-10" {...kepalaUrut}>
+                                #
+                            </ThUrut>
+                            <ThUrut kolom="aset" {...kepalaUrut}>
+                                Aset
+                            </ThUrut>
+                            <ThUrut kolom="unit" className="hidden sm:table-cell" {...kepalaUrut}>
+                                Unit
+                            </ThUrut>
+                            <ThUrut kolom="tiket" arahAwal="turun" className="text-right" {...kepalaUrut}>
+                                Tiket
+                            </ThUrut>
                         </KepalaTabel>
                         <IsiTabel>
                             {asetTeratas.length === 0 ? (
                                 <BarisKosong kolom={4}>Belum ada aset yang tercatat bermasalah di periode ini.</BarisKosong>
                             ) : (
-                                asetTeratas.map((a, i) => (
+                                asetTerurut.map((a) => (
                                     <Baris key={a.id} onClick={() => router.visit(`/petugas/inventaris/${a.id}`)}>
-                                        <Td className="text-gray-500 tabular-nums">{i + 1}</Td>
+                                        <Td className="text-gray-500 tabular-nums">{a.peringkat}</Td>
                                         <Td>
                                             <Link
                                                 href={`/petugas/inventaris/${a.id}`}

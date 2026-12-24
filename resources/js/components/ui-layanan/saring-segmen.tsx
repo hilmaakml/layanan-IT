@@ -40,7 +40,7 @@ export function SaringSegmen<T extends string>({
                         )}
                     >
                         {p.label}
-                        {p.jumlah !== undefined && <span className="ml-1 text-gray-500 tabular-nums">{p.jumlah}</span>}
+                        {p.jumlah !== undefined && <span className="ml-1 text-gray-600 tabular-nums">{p.jumlah}</span>}
                     </button>
                 );
             })}

@@ -9,9 +9,10 @@ import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
 import { KotakSaran } from '@/components/ui-layanan/kotak-saran';
 import { PesanSukses } from '@/components/ui-layanan/pesan';
 import PrioritasBadge from '@/components/ui-layanan/prioritas-badge';
-import { Baris, BarisKosong, IsiTabel, KepalaTabel, Tabel, Td, Th } from '@/components/ui-layanan/tabel';
+import { Baris, BarisKosong, IsiTabel, KepalaTabel, Tabel, Td, ThUrut } from '@/components/ui-layanan/tabel';
 import { Tombol } from '@/components/ui-layanan/tombol';
 import { TombolPilihan } from '@/components/ui-layanan/tombol-pilihan';
+import { useUrut } from '@/lib/urut';
 import type { Prioritas, SharedProps } from '@/types/layanan';
 
 type JenisKeluhan = {
@@ -47,6 +48,18 @@ const pecahSaran = (teks: string | null) =>
         .split('\n')
         .map((b) => b.trim())
         .filter(Boolean);
+
+const TANPA_JENIS: JenisKeluhan[] = [];
+
+// Menurut kemendesakan, bukan abjad.
+const TINGKAT: Record<Prioritas, number> = { rendah: 0, normal: 1, tinggi: 2, darurat: 3 };
+
+const NILAI_URUT: Record<string, (j: JenisKeluhan) => string | number> = {
+    nama: (j) => j.nama,
+    prioritas: (j) => TINGKAT[j.prioritas_bawaan],
+    saran: (j) => pecahSaran(j.saran_pelapor).length,
+    status: (j) => (j.aktif ? 0 : 1),
+};
 
 function Pratinjau({ nama, langkah, perkiraan }: { nama: string; langkah: string[]; perkiraan: string }) {
     return (
@@ -89,6 +102,8 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
     const formKategori = useForm({ nama_petugas: '', nama_unit: '' });
 
     const kategori = daftarKategori.find((k) => k.id === idKategori) ?? daftarKategori[0];
+    const { hasil: jenisTerurut, urutan, setUrutan } = useUrut(kategori?.jenis_keluhan ?? TANPA_JENIS, NILAI_URUT);
+    const kepalaUrut = { urutan, onUrut: setUrutan };
 
     if (!kategori) {
         return (
@@ -175,19 +190,20 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
                     <TombolPilihan key={k.id} aktif={k.id === kategori.id} onClick={() => pilihKategori(k.id)} className="flex items-center justify-between gap-2">
                         <span className="flex w-full items-center justify-between gap-2">
                             <span className="truncate">{k.nama_petugas}</span>
-                            <span className="text-sm font-normal text-gray-500 tabular-nums">{k.jenis_keluhan.length}</span>
+                            <span className="text-sm font-normal text-gray-600 tabular-nums">{k.jenis_keluhan.length}</span>
                         </span>
                     </TombolPilihan>
                 ))}
             </div>
 
-            <p className="text-sm text-gray-500">
-                Tampil di form unit sebagai <strong className="text-gray-800">{kategori.nama_unit}</strong>
-                {' · '}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500">
+                <p>
+                    Tampil di form unit sebagai <strong className="text-gray-800">{kategori.nama_unit}</strong>
+                </p>
                 <Tombol varian="teks" onClick={bukaUbahKategori}>
                     Ubah kategori
                 </Tombol>
-            </p>
+            </div>
 
             {ubahKategori && (
                 <KartuForm onSubmit={simpanKategori} judul="Ubah kategori" sorot>
@@ -200,7 +216,7 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
                                 aria-invalid={!!formKategori.errors.nama_petugas}
                             />
                         </Isian>
-                        <Isian label="Nama Keluhan" htmlFor="nama_unit" error={formKategori.errors.nama_unit} petunjuk="Kata-kata yang dipahami unit, misalnya “Internet atau jaringan”.">
+                        <Isian label="Nama keluhan" htmlFor="nama_unit" error={formKategori.errors.nama_unit} petunjuk="Kata-kata yang dipahami unit, misalnya “Internet atau jaringan”.">
                             <Input
                                 id="nama_unit"
                                 value={formKategori.data.nama_unit}
@@ -224,14 +240,22 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
                 <KartuDaftar>
                     <Tabel>
                         <KepalaTabel>
-                            <Th>Nama Keluhan</Th>
-                            <Th>Prioritas bawaan</Th>
-                            <Th>Saran awal</Th>
-                            <Th>Status</Th>
+                            <ThUrut kolom="nama" {...kepalaUrut}>
+                                Nama keluhan
+                            </ThUrut>
+                            <ThUrut kolom="prioritas" arahAwal="turun" {...kepalaUrut}>
+                                Prioritas bawaan
+                            </ThUrut>
+                            <ThUrut kolom="saran" arahAwal="turun" {...kepalaUrut}>
+                                Saran awal
+                            </ThUrut>
+                            <ThUrut kolom="status" {...kepalaUrut}>
+                                Status
+                            </ThUrut>
                         </KepalaTabel>
                         <IsiTabel>
                             {kategori.jenis_keluhan.length === 0 && <BarisKosong kolom={4}>Belum ada jenis keluhan di kategori ini.</BarisKosong>}
-                            {kategori.jenis_keluhan.map((j) => {
+                            {jenisTerurut.map((j) => {
                                 const dipilih = formJenis === j.id;
                                 const jumlahLangkah = pecahSaran(j.saran_pelapor).length;
                                 return (
@@ -273,7 +297,7 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
                         </Select>
                     </Isian>
 
-                    <Isian label="Nama Keluhan" htmlFor="nama" error={form.errors.nama} petunjuk="Pakai kata-kata yang dipakai unit, bukan istilah TI.">
+                    <Isian label="Nama keluhan" htmlFor="nama" error={form.errors.nama} petunjuk="Pakai kata-kata yang dipakai unit, bukan istilah TI.">
                         <Input id="nama" value={form.data.nama} onChange={(e) => form.setData('nama', e.target.value)} aria-invalid={!!form.errors.nama} />
                     </Isian>
 
@@ -308,7 +332,7 @@ export default function PengaturanKeluhan({ daftarKategori, perkiraan }: Props) 
 
                     <div className="flex gap-2">
                         <Tombol type="submit" disabled={form.processing}>
-                            {form.processing ? 'Menyimpan…' : 'Simpan perubahan'}
+                            {form.processing ? 'Menyimpan…' : formJenis === 'baru' ? 'Simpan jenis keluhan' : 'Simpan perubahan'}
                         </Tombol>
                         <Tombol varian="kedua" onClick={() => isiFormJenis(kategori.id)}>
                             Batal

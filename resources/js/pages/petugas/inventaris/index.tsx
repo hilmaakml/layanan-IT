@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArrowDown, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Select } from '@/components/ui-layanan/input';
 import { InputCari } from '@/components/ui-layanan/input-cari';
@@ -10,8 +10,9 @@ import KondisiBadge, { type KondisiAset } from '@/components/ui-layanan/kondisi-
 import { Paginasi } from '@/components/ui-layanan/paginasi';
 import { PesanSukses } from '@/components/ui-layanan/pesan';
 import StatusAsetTeks, { type StatusAset } from '@/components/ui-layanan/status-aset';
-import { Baris, IsiTabel, KepalaTabel, Tabel, Td, Th } from '@/components/ui-layanan/tabel';
+import { Baris, IsiTabel, KepalaTabel, Tabel, Td, ThUrut } from '@/components/ui-layanan/tabel';
 import { TautanTombol, Tombol } from '@/components/ui-layanan/tombol';
+import type { Urut } from '@/lib/urut';
 import { cn } from '@/lib/utils';
 import type { Paginasi as DataPaginasi, SharedProps } from '@/types/layanan';
 
@@ -32,7 +33,7 @@ type BarisAset = {
 
 type Pilihan = { nilai: string; label: string };
 
-type Filter = { q: string; kategori: string; unit: number | null; kondisi: string; status: string; urut: string };
+type Filter = { q: string; kategori: string; unit: number | null; kondisi: string; status: string } & Urut;
 
 type Props = {
     aset: DataPaginasi<BarisAset>;
@@ -54,7 +55,7 @@ export default function DaftarInventaris({ aset, filter, adaAset, jumlahSemua, d
 
     const terapkan = (ubah: Partial<Filter>) => {
         const nilai = { ...filter, ...ubah };
-        const params = Object.fromEntries(Object.entries(nilai).filter(([, v]) => v !== '' && v !== null));
+        const params = Object.fromEntries(Object.entries(nilai).filter(([k, v]) => v !== '' && v !== null && (k !== 'arah' || nilai.urut)));
         router.get('/petugas/inventaris', params, { preserveState: true, preserveScroll: true, replace: true });
     };
 
@@ -65,11 +66,12 @@ export default function DaftarInventaris({ aset, filter, adaAset, jumlahSemua, d
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cari]);
 
+    const kepalaUrut = { urutan: { urut: filter.urut, arah: filter.arah }, onUrut: terapkan };
     const adaSaringan = !!(filter.q || filter.kategori || filter.unit || filter.kondisi || filter.status);
 
     const hapusSaringan = () => {
         setCari('');
-        router.get('/petugas/inventaris', filter.urut ? { urut: filter.urut } : {}, { preserveScroll: true, replace: true });
+        router.get('/petugas/inventaris', filter.urut ? { urut: filter.urut, arah: filter.arah } : {}, { preserveScroll: true, replace: true });
     };
 
     return (
@@ -170,23 +172,27 @@ export default function DaftarInventaris({ aset, filter, adaAset, jumlahSemua, d
                     ) : (
                         <Tabel>
                             <KepalaTabel>
-                                <Th>Kode inventaris</Th>
-                                <Th>Nama</Th>
-                                <Th className="hidden md:table-cell">Merek dan tipe</Th>
-                                <Th>Unit atau lokasi</Th>
-                                <Th className="hidden sm:table-cell">Kondisi</Th>
-                                <Th className="hidden sm:table-cell">Status</Th>
-                                <Th className="text-right" aria-sort={filter.urut === 'tiket' ? 'descending' : 'none'}>
-                                    <button
-                                        type="button"
-                                        onClick={() => terapkan({ urut: filter.urut === 'tiket' ? '' : 'tiket' })}
-                                        className={`inline-flex cursor-pointer items-center gap-1 rounded-sm ${filter.urut === 'tiket' ? 'text-gray-900' : 'hover:text-gray-900'}`}
-                                        title="Urutkan menurut jumlah tiket"
-                                    >
-                                        Tiket 6 bulan
-                                        <ArrowDown className={`size-3.5 ${filter.urut === 'tiket' ? 'text-brand' : 'opacity-40'}`} aria-hidden="true" />
-                                    </button>
-                                </Th>
+                                <ThUrut kolom="kode" {...kepalaUrut}>
+                                    Kode inventaris
+                                </ThUrut>
+                                <ThUrut kolom="nama" {...kepalaUrut}>
+                                    Nama
+                                </ThUrut>
+                                <ThUrut kolom="merek" className="hidden md:table-cell" {...kepalaUrut}>
+                                    Merek dan tipe
+                                </ThUrut>
+                                <ThUrut kolom="unit" {...kepalaUrut}>
+                                    Unit atau lokasi
+                                </ThUrut>
+                                <ThUrut kolom="kondisi" className="hidden sm:table-cell" {...kepalaUrut}>
+                                    Kondisi
+                                </ThUrut>
+                                <ThUrut kolom="status" className="hidden sm:table-cell" {...kepalaUrut}>
+                                    Status
+                                </ThUrut>
+                                <ThUrut kolom="tiket" arahAwal="turun" className="text-right" {...kepalaUrut}>
+                                    Tiket 6 bulan
+                                </ThUrut>
                             </KepalaTabel>
                             <IsiTabel>
                                 {aset.data.map((a) => (

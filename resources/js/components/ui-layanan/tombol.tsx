@@ -32,6 +32,7 @@ export function kelasTombol({ varian = 'utama', ukuran }: Omit<GayaTombol, 'ikon
         'cursor-pointer font-semibold transition-colors disabled:cursor-not-allowed',
         bentuk && 'inline-flex items-center justify-center gap-1.5 rounded-sm whitespace-nowrap disabled:opacity-70',
         !bentuk && 'disabled:opacity-60',
+        !ukuranAkhir && 'area-sentuh relative',
         !bentuk && ukuranAkhir && 'inline-flex items-center gap-1.5',
         ukuranAkhir === 'md' && 'tinggi-kontrol',
         ukuranAkhir === 'sm' && 'tinggi-kontrol-kecil text-sm',

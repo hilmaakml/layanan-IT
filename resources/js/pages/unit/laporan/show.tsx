@@ -1,5 +1,5 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Check, CircleHelp, Copy, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Check, CircleHelp, Copy, RotateCcw, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AvatarInisial } from '@/components/ui-layanan/avatar-inisial';
 import { Textarea } from '@/components/ui-layanan/input';
@@ -11,6 +11,7 @@ import { Penanda } from '@/components/ui-layanan/penanda';
 import { Pemberitahuan, PesanSukses } from '@/components/ui-layanan/pesan';
 import { DaftarProperti, Properti } from '@/components/ui-layanan/properti';
 import StatusAwamBadge from '@/components/ui-layanan/status-awam-badge';
+import { TombolKembali } from '@/components/ui-layanan/tombol-kembali';
 import { TautanTombol, Tombol } from '@/components/ui-layanan/tombol';
 import type { SharedProps, StatusAwam } from '@/types/layanan';
 
@@ -42,13 +43,13 @@ function PenandaLangkah({ langkah, caraDitutup }: { langkah: number; caraDitutup
     const daftar = ['Dikirim', 'Diterima', 'Selesai dikerjakan', labelAkhir];
 
     return (
-        <ol className="grid grid-cols-4 gap-2">
+        <ol className="grid grid-cols-4 gap-1 sm:gap-2">
             {daftar.map((label, i) => {
                 const selesai = i <= langkah;
                 return (
                     <li key={label} className="flex min-w-0 flex-col gap-1.5">
                         <div className={`h-1 rounded-full ${selesai ? 'bg-brand' : 'bg-gray-200'}`} />
-                        <span className={`truncate text-sm ${i === langkah ? 'font-semibold text-gray-900' : selesai ? 'text-gray-700' : 'text-gray-500'}`}>{label}</span>
+                        <span className={`text-[13px] leading-[18px] wrap-anywhere sm:text-sm ${i === langkah ? 'font-semibold text-gray-900' : selesai ? 'text-gray-700' : 'text-gray-500'}`}>{label}</span>
                     </li>
                 );
             })}
@@ -142,9 +143,7 @@ export default function DetailLaporan({ tiket }: { tiket: Tiket }) {
             <Head title={tiket.nomor} />
 
             <div className="flex flex-col gap-5">
-                <TautanTombol href="/unit/laporan" varian="teks" ukuran="md" ikon={ArrowLeft} className="self-start">
-                    Laporan saya
-                </TautanTombol>
+                <TombolKembali induk="/unit/laporan" />
 
                 <PesanSukses pesan={sukses} />
 
@@ -169,9 +168,6 @@ export default function DetailLaporan({ tiket }: { tiket: Tiket }) {
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
                     <aside className="border-b border-gray-200 pb-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:border-b-0 lg:border-l lg:pb-0 lg:pl-5">
                         <DaftarProperti>
-                            <Properti label="Status">
-                                <StatusAwamBadge status={tiket.status} />
-                            </Properti>
                             <Properti label="Nomor laporan">
                                 <span className="tabular-nums">{tiket.nomor}</span>
                             </Properti>

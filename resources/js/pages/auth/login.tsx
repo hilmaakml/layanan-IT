@@ -53,7 +53,7 @@ export default function Masuk({ status }: { status?: string }) {
                             autoComplete="username"
                             autoCapitalize="none"
                             autoFocus
-                            placeholder="Contoh: farmasi@pku.test"
+                            placeholder="Contoh: nama@email.com"
                             value={form.data.email}
                             onChange={(e) => form.setData('email', e.target.value)}
                             aria-invalid={!!form.errors.email}

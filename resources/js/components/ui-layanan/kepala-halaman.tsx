@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { Remah, type ItemRemah } from './remah';
+import { TombolKembali } from './tombol-kembali';
 
 type Props = {
     judul: ReactNode;
@@ -18,7 +19,10 @@ type Props = {
 export function KepalaHalaman({ judul, keterangan, sisip, aksi, remah, angka, children }: Props) {
     return (
         <header className="flex flex-col gap-2">
-            {remah && <Remah item={remah} />}
+            <div className="flex flex-wrap items-center gap-x-4 empty:hidden">
+                <TombolKembali induk={remah?.findLast((i) => i.href)?.href} />
+                {remah && <Remah item={remah} />}
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                     <h1 className={cn('judul-halaman', angka && 'tabular-nums')}>{judul}</h1>

@@ -9,7 +9,7 @@ const menu: { href: string; label: string; segera?: boolean }[] = [
     { href: '/petugas/pengaturan/umum', label: 'Umum' },
 ];
 
-const kelasItem = 'tinggi-kontrol flex shrink-0 items-center gap-2 rounded-sm px-2.5 whitespace-nowrap transition-colors';
+const kelasItem = 'tinggi-kontrol flex shrink-0 items-center gap-2 rounded-sm px-2.5 whitespace-nowrap -outline-offset-2 transition-colors';
 
 export default function PengaturanShell({ children }: PropsWithChildren) {
     const { url } = usePage();
@@ -20,7 +20,7 @@ export default function PengaturanShell({ children }: PropsWithChildren) {
                 {menu.map((m) => {
                     if (m.segera) {
                         return (
-                            <span key={m.href} aria-disabled="true" className={`${kelasItem} cursor-not-allowed text-gray-400`}>
+                            <span key={m.href} aria-disabled="true" className={`${kelasItem} cursor-not-allowed text-gray-500`}>
                                 {m.label}
                                 <span className="text-xs">Segera hadir</span>
                             </span>

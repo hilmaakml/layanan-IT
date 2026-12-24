@@ -1,11 +1,12 @@
 import { Head, usePage, useForm } from '@inertiajs/react';
 import { CheckCircle2, Eye, Lock, Package } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import FormTerima, { PILIHAN_CARA, PilihanCara } from '@/components/form-terima';
 import RiwayatTiket, { type KelompokRiwayat } from '@/components/riwayat-tiket';
 import { AvatarInisial } from '@/components/ui-layanan/avatar-inisial';
 import { Data } from '@/components/ui-layanan/data';
 import { Input, Select, Textarea } from '@/components/ui-layanan/input';
-import { AlasanNonaktif, Isian, KelompokPilihan, kelasLabel } from '@/components/ui-layanan/isian';
+import { AlasanNonaktif, Isian } from '@/components/ui-layanan/isian';
 import KanalIkon from '@/components/ui-layanan/kanal-ikon';
 import { Kartu } from '@/components/ui-layanan/kartu';
 import { Kutipan } from '@/components/ui-layanan/kutipan';
@@ -17,7 +18,6 @@ import { Pemberitahuan, PesanSukses } from '@/components/ui-layanan/pesan';
 import PrioritasBadge from '@/components/ui-layanan/prioritas-badge';
 import StatusTiketBadge from '@/components/ui-layanan/status-tiket-badge';
 import { TautanTombol, Tombol } from '@/components/ui-layanan/tombol';
-import { TombolPilihan } from '@/components/ui-layanan/tombol-pilihan';
 import type { CaraPenanganan, Kanal, Prioritas, SharedProps, StatusTiket } from '@/types/layanan';
 
 type Tiket = {
@@ -58,149 +58,7 @@ type Props = {
     daftarPetugas: { id: number; name: string; bidang: string | null }[];
 };
 
-const PILIHAN_CARA: { nilai: CaraPenanganan; label: string; ket: string }[] = [
-    { nilai: 'langsung', label: 'Langsung', ket: 'Petugas datang ke lokasi' },
-    { nilai: 'hari_berikutnya', label: 'Hari berikutnya', ket: 'Dijadwalkan ke hari kerja lain' },
-    { nilai: 'remote', label: 'Remote', ket: 'Dikerjakan dari ruang TI' },
-];
-
-const PILIHAN_PRIORITAS: { nilai: Prioritas; label: string }[] = [
-    { nilai: 'darurat', label: 'Darurat' },
-    { nilai: 'tinggi', label: 'Tinggi' },
-    { nilai: 'normal', label: 'Normal' },
-    { nilai: 'rendah', label: 'Rendah' },
-];
-
 const labelCara = (c: CaraPenanganan | null) => PILIHAN_CARA.find((p) => p.nilai === c)?.label ?? '–';
-const labelPrioritas = (p: Prioritas) => PILIHAN_PRIORITAS.find((x) => x.nilai === p)?.label ?? p;
-
-function PilihanCara({ nilai, onChange, error }: { nilai: CaraPenanganan | ''; onChange: (c: CaraPenanganan) => void; error?: string }) {
-    return (
-        <KelompokPilihan legend="Cara penanganan" error={error}>
-            <div className="grid gap-2 sm:grid-cols-3">
-                {PILIHAN_CARA.map((c) => (
-                    <TombolPilihan key={c.nilai} aktif={nilai === c.nilai} onClick={() => onChange(c.nilai)} keterangan={c.ket} radio>
-                        {c.label}
-                    </TombolPilihan>
-                ))}
-            </div>
-        </KelompokPilihan>
-    );
-}
-
-function FormTerima({ tiket, namaSaya, tanggalKerjaBerikutnya }: Props) {
-    const [ubahPrioritas, setUbahPrioritas] = useState(false);
-    const form = useForm({
-        cara_penanganan: '' as CaraPenanganan | '',
-        tanggal_jadwal: tanggalKerjaBerikutnya,
-        alasan_jadwal: '',
-        prioritas: tiket.prioritas,
-        alasan_prioritas: '',
-    });
-
-    const dijadwalkan = form.data.cara_penanganan === 'hari_berikutnya';
-    const prioritasBerubah = form.data.prioritas !== tiket.prioritas;
-    const daruratDijadwalkan = dijadwalkan && form.data.prioritas === 'darurat';
-
-    const kirim = (e: FormEvent) => {
-        e.preventDefault();
-        form.post(`/petugas/tiket/${tiket.id}/terima`, { preserveScroll: true });
-    };
-
-    const batal = () => {
-        setUbahPrioritas(false);
-        form.reset();
-        form.clearErrors();
-    };
-
-    const batalUbahPrioritas = () => {
-        setUbahPrioritas(false);
-        form.setData((d) => ({ ...d, prioritas: tiket.prioritas, alasan_prioritas: '' }));
-    };
-
-    return (
-        <form onSubmit={kirim} className="flex flex-col gap-4">
-            <PilihanCara nilai={form.data.cara_penanganan} onChange={(c) => form.setData('cara_penanganan', c)} error={form.errors.cara_penanganan} />
-
-            {dijadwalkan && (
-                <Isian label="Tanggal jadwal" htmlFor="tanggal_jadwal" error={form.errors.tanggal_jadwal} className="max-w-xs">
-                    <Input
-                        id="tanggal_jadwal"
-                        type="date"
-                        value={form.data.tanggal_jadwal}
-                        onChange={(e) => form.setData('tanggal_jadwal', e.target.value)}
-                        aria-invalid={!!form.errors.tanggal_jadwal}
-                    />
-                </Isian>
-            )}
-
-            {daruratDijadwalkan && (
-                <Isian label="Alasan menjadwalkan tiket darurat" htmlFor="alasan_jadwal" error={form.errors.alasan_jadwal} petunjuk="Wajib diisi karena tiket ini Darurat.">
-                    <Textarea
-                        id="alasan_jadwal"
-                        rows={2}
-                        value={form.data.alasan_jadwal}
-                        onChange={(e) => form.setData('alasan_jadwal', e.target.value)}
-                        aria-invalid={!!form.errors.alasan_jadwal}
-                    />
-                </Isian>
-            )}
-
-            <div className="flex flex-col gap-2">
-                {!ubahPrioritas ? (
-                    <p className="text-gray-700">
-                        Prioritas {labelPrioritas(tiket.prioritas)}
-                        {tiket.prioritasDariJenis ? ', dari jenis keluhan.' : '.'}{' '}
-                        <Tombol varian="teks" onClick={() => setUbahPrioritas(true)}>
-                            Ubah prioritas
-                        </Tombol>
-                    </p>
-                ) : (
-                    <>
-                        <div className="flex items-center justify-between gap-3">
-                            <span className={kelasLabel}>Prioritas</span>
-                            <Tombol varian="teks" onClick={batalUbahPrioritas} className="text-sm">
-                                Batal ubah prioritas
-                            </Tombol>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            {PILIHAN_PRIORITAS.map((p) => (
-                                <TombolPilihan key={p.nilai} aktif={form.data.prioritas === p.nilai} onClick={() => form.setData('prioritas', p.nilai)}>
-                                    {p.label}
-                                </TombolPilihan>
-                            ))}
-                        </div>
-                        {prioritasBerubah && (
-                            <Isian label="Alasan mengubah prioritas" htmlFor="alasan_prioritas" error={form.errors.alasan_prioritas}>
-                                <Textarea
-                                    id="alasan_prioritas"
-                                    rows={2}
-                                    value={form.data.alasan_prioritas}
-                                    onChange={(e) => form.setData('alasan_prioritas', e.target.value)}
-                                    aria-invalid={!!form.errors.alasan_prioritas}
-                                />
-                            </Isian>
-                        )}
-                    </>
-                )}
-            </div>
-
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <Tombol type="submit" disabled={form.processing || !form.data.cara_penanganan}>
-                    {form.processing ? 'Menyimpan…' : 'Terima tiket'}
-                </Tombol>
-                <Tombol varian="kedua" onClick={batal} disabled={!form.isDirty && !ubahPrioritas}>
-                    Batal
-                </Tombol>
-                {form.data.cara_penanganan ? (
-                    <span className="text-sm text-gray-500 sm:ml-1">Penanggung jawab: {namaSaya} (akun ini)</span>
-                ) : (
-                    <AlasanNonaktif>Pilih cara penanganan dulu.</AlasanNonaktif>
-                )}
-            </div>
-        </form>
-    );
-}
 
 function FormAlihkan({ tiket, daftarPetugas, onTutup }: { tiket: Tiket; daftarPetugas: Props['daftarPetugas']; onTutup: () => void }) {
     const form = useForm({ penanggung_jawab_id: '' as number | '', alasan: '' });
@@ -390,7 +248,8 @@ export default function DetailTiket(props: Props) {
 
     const catatanKartu = baru ? 'Isian terima tiket' : tiket.status === 'selesai' ? 'Menunggu konfirmasi unit' : (tiket.caraDitutup ?? undefined);
 
-    // Tombol di kepala halaman membawa ke isian terima tiket, bukan mengirimnya langsung.
+    // Tombol di kepala halaman hanya untuk layar sempit, tempat kotak Penanganan jauh di bawah.
+    // "Terima tiket" di sana membawa ke isiannya, bukan mengirim langsung.
     const keIsianTerima = () => {
         const kartu = document.getElementById('penanganan');
         kartu?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -407,9 +266,11 @@ export default function DetailTiket(props: Props) {
                     judul={tiket.ringkasan}
                     aksi={
                         baru ? (
-                            <Tombol onClick={keIsianTerima}>Terima tiket</Tombol>
+                            <Tombol onClick={keIsianTerima} className="lg:hidden">
+                                Terima tiket
+                            </Tombol>
                         ) : tiket.status === 'diproses' ? (
-                            <TautanTombol href={`/petugas/tiket/${tiket.id}/selesaikan`} ikon={CheckCircle2}>
+                            <TautanTombol href={`/petugas/tiket/${tiket.id}/selesaikan`} ikon={CheckCircle2} className="lg:hidden">
                                 Selesaikan tiket
                             </TautanTombol>
                         ) : undefined
@@ -429,12 +290,6 @@ export default function DetailTiket(props: Props) {
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
                     <aside className="border-b border-gray-200 pb-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:border-b-0 lg:border-l lg:pb-0 lg:pl-5">
                         <DaftarProperti>
-                            <Properti label="Status">
-                                <StatusTiketBadge status={tiket.status} />
-                            </Properti>
-                            <Properti label="Prioritas">
-                                <PrioritasBadge prioritas={tiket.prioritas} />
-                            </Properti>
                             <Properti label="Penanggung jawab">
                                 {tiket.penanggungJawab ? (
                                     <span className="flex items-center gap-2">
@@ -492,7 +347,7 @@ export default function DetailTiket(props: Props) {
                                 {baru ? (
                                     <>
                                         <p className="text-gray-700">Belum ada penanggung jawab. Petugas yang menerima tiket otomatis menjadi penanggung jawab.</p>
-                                        <FormTerima {...props} />
+                                        <FormTerima tiket={tiket} namaSaya={props.namaSaya} tanggalKerjaBerikutnya={props.tanggalKerjaBerikutnya} />
                                     </>
                                 ) : (
                                     <>

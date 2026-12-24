@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { Data } from '@/components/ui-layanan/data';
 import { kelasKartu } from '@/components/ui-layanan/kartu';
 import { Pemberitahuan } from '@/components/ui-layanan/pesan';
+import { TombolKembali } from '@/components/ui-layanan/tombol-kembali';
 import { TautanTombol } from '@/components/ui-layanan/tombol';
 
 type Props = {
@@ -16,6 +17,9 @@ export default function LaporanTerkirim({ tiket, teleponTi }: Props) {
         return (
             <>
                 <Head title="Terima kasih" />
+                <div className="mb-3">
+                    <TombolKembali induk="/unit/kirim" />
+                </div>
                 <div className={kelasPanel}>
                     <div>
                         <h1 className="judul-halaman">Terima kasih.</h1>
@@ -45,6 +49,9 @@ export default function LaporanTerkirim({ tiket, teleponTi }: Props) {
     return (
         <>
             <Head title="Laporan terkirim" />
+            <div className="mb-3">
+                <TombolKembali induk="/unit/kirim" />
+            </div>
             <div className={kelasPanel}>
                 <div className="flex flex-col gap-3">
                     <div>

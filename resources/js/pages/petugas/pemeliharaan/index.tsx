@@ -12,10 +12,12 @@ import { KepalaHalaman } from '@/components/ui-layanan/kepala-halaman';
 import { Paginasi as BarisPaginasi } from '@/components/ui-layanan/paginasi';
 import { Penanda } from '@/components/ui-layanan/penanda';
 import { PesanSukses } from '@/components/ui-layanan/pesan';
+import { PilihUrut, type PilihanUrut } from '@/components/ui-layanan/pilih-urut';
 import StatusTiketBadge from '@/components/ui-layanan/status-tiket-badge';
 import { Tab } from '@/components/ui-layanan/tab';
-import { Baris, IsiTabel, KepalaTabel, Tabel, Td, Th } from '@/components/ui-layanan/tabel';
+import { Baris, IsiTabel, KepalaTabel, Tabel, Td, Th, ThUrut } from '@/components/ui-layanan/tabel';
 import { TautanTombol, Tombol } from '@/components/ui-layanan/tombol';
+import { useUrut, type Urut } from '@/lib/urut';
 import { cn } from '@/lib/utils';
 import type { Paginasi, SharedProps, StatusTiket } from '@/types/layanan';
 
@@ -47,7 +49,7 @@ type BarisRiwayat = {
     petugas: string | null;
 };
 
-type Filter = { tab: 'jadwal' | 'riwayat'; dari: string; sampai: string; unit: number | null; kategori: string };
+type Filter = { tab: 'jadwal' | 'riwayat'; dari: string; sampai: string; unit: number | null; kategori: string } & Urut;
 
 type AsetPilihan = { id: number; kode: string; nama: string; unit: string | null; punyaJadwal: boolean };
 
@@ -72,6 +74,24 @@ const KELOMPOK: { kunci: KunciKelompok; judul: string }[] = [
 const kelasTautanKode = 'font-semibold text-brand tabular-nums underline-offset-2 hover:text-brand-tua hover:underline';
 
 const JUMLAH_KOLOM = 7;
+
+const NILAI_URUT_JADWAL: Record<string, (b: BarisJadwal) => string | number | null> = {
+    aset: (b) => b.asetKode,
+    unit: (b) => b.unit,
+    kegiatan: (b) => b.kegiatan,
+    jatuhTempo: (b) => b.jatuhTempoMentah,
+    interval: (b) => b.interval,
+    tiket: (b) => b.tiket?.nomor ?? null,
+};
+
+const PILIHAN_URUT_JADWAL: PilihanUrut[] = [
+    { kolom: 'aset', label: 'Aset' },
+    { kolom: 'unit', label: 'Unit' },
+    { kolom: 'kegiatan', label: 'Kegiatan' },
+    { kolom: 'jatuhTempo', label: 'Jatuh tempo' },
+    { kolom: 'interval', label: 'Interval' },
+    { kolom: 'tiket', label: 'Tiket' },
+];
 
 function DialogHentikan({ baris, onTutup }: { baris: BarisJadwal | null; onTutup: () => void }) {
     const [mengirim, setMengirim] = useState(false);
@@ -117,7 +137,11 @@ function DialogHentikan({ baris, onTutup }: { baris: BarisJadwal | null; onTutup
 }
 
 function TabJadwal({ jadwal, sorot }: Pick<Props, 'jadwal' | 'sorot'>) {
-    const semua = Object.values(jadwal).flat();
+    const semua = useMemo(() => KELOMPOK.flatMap((k) => jadwal[k.kunci]), [jadwal]);
+    const { hasil, urutan, setUrutan } = useUrut(semua, NILAI_URUT_JADWAL);
+    const kepalaUrut = { urutan, onUrut: setUrutan };
+    // Pengelompokan waktu akan memecah urutan yang dipilih, jadi dilepas.
+    const kelompok = urutan.urut ? [{ kunci: 'terurut', judul: null, baris: hasil }] : KELOMPOK.map((k) => ({ ...k, baris: jadwal[k.kunci] }));
     const [akanDihentikan, setAkanDihentikan] = useState<BarisJadwal | null>(null);
     const [disorot, setDisorot] = useState(sorot);
 
@@ -148,91 +172,122 @@ function TabJadwal({ jadwal, sorot }: Pick<Props, 'jadwal' | 'sorot'>) {
 
     return (
         <KartuDaftar>
+            <PilihUrut pilihan={PILIHAN_URUT_JADWAL} {...kepalaUrut} />
             <Tabel>
                 <KepalaTabel>
-                    <Th>Aset</Th>
-                    <Th>Unit</Th>
-                    <Th className="min-w-56">Kegiatan</Th>
-                    <Th>Jatuh tempo</Th>
-                    <Th>Interval</Th>
-                    <Th>Tiket</Th>
+                    <ThUrut kolom="aset" {...kepalaUrut}>
+                        Aset
+                    </ThUrut>
+                    <ThUrut kolom="unit" className="hidden sm:table-cell" {...kepalaUrut}>
+                        Unit
+                    </ThUrut>
+                    <ThUrut kolom="kegiatan" className="sm:min-w-56" {...kepalaUrut}>
+                        Kegiatan
+                    </ThUrut>
+                    <ThUrut kolom="jatuhTempo" className="hidden sm:table-cell" {...kepalaUrut}>
+                        Jatuh tempo
+                    </ThUrut>
+                    <ThUrut kolom="interval" className="hidden sm:table-cell" {...kepalaUrut}>
+                        Interval
+                    </ThUrut>
+                    <ThUrut kolom="tiket" className="hidden sm:table-cell" {...kepalaUrut}>
+                        Tiket
+                    </ThUrut>
                     <Th>
                         <span className="sr-only">Aksi</span>
                     </Th>
                 </KepalaTabel>
-                {KELOMPOK.filter((k) => jadwal[k.kunci].length > 0).map((k) => {
-                    const terlewat = k.kunci === 'terlewat';
+                {kelompok.filter((k) => k.baris.length > 0).map((k) => {
                     return (
                         <IsiTabel key={k.kunci}>
-                            <tr className="bg-gray-50">
-                                <th
-                                    scope="colgroup"
-                                    colSpan={JUMLAH_KOLOM}
-                                    className={cn('px-3 py-1.5 text-left text-sm font-semibold', terlewat ? 'text-amber-800' : 'text-gray-700')}
-                                >
-                                    {k.judul} <span className="font-normal text-gray-500 tabular-nums">({jadwal[k.kunci].length})</span>
-                                </th>
-                            </tr>
-                            {jadwal[k.kunci].map((b) => (
-                                <Baris
-                                    key={b.id}
-                                    id={`jadwal-${b.id}`}
-                                    className={cn('transition-colors duration-700', disorot === b.id && 'bg-brand-pudar')}
-                                >
-                                    <Td>
-                                        <Link href={`/petugas/inventaris/${b.asetId}`} className={cn(kelasTautanKode, 'whitespace-nowrap')}>
-                                            {b.asetKode}
-                                        </Link>
-                                        <span className="block text-sm whitespace-nowrap text-gray-500">{b.asetNama}</span>
-                                    </Td>
-                                    <Td className="whitespace-nowrap">{b.unit ?? <span className="text-gray-500">Tanpa unit</span>}</Td>
-                                    <Td className="min-w-56 text-gray-800">{b.kegiatan}</Td>
-                                    <Td className="whitespace-nowrap">
-                                        <span className={terlewat ? 'font-semibold text-amber-800' : 'text-gray-800'}>{b.jatuhTempo}</span>
+                            {k.judul && (
+                                <tr className="bg-gray-50">
+                                    <th
+                                        scope="colgroup"
+                                        colSpan={JUMLAH_KOLOM}
+                                        className={cn('px-3 py-1.5 text-left text-sm font-semibold', k.kunci === 'terlewat' ? 'text-amber-800' : 'text-gray-700')}
+                                    >
+                                        {k.judul} <span className="font-normal text-gray-500 tabular-nums">({k.baris.length})</span>
+                                    </th>
+                                </tr>
+                            )}
+                            {k.baris.map((b) => {
+                                const isiTempo = (
+                                    <>
+                                        <span className={b.terlambatHari !== null ? 'font-semibold text-amber-800' : 'text-gray-800'}>{b.jatuhTempo}</span>
                                         {b.terlambatHari !== null && <span className="block text-sm text-amber-800">terlambat {b.terlambatHari} hari</span>}
-                                    </Td>
-                                    <Td className="whitespace-nowrap">{b.interval} hari</Td>
-                                    <Td className="whitespace-nowrap">
-                                        {b.tiket ? (
-                                            <span className="flex flex-col items-start gap-1">
-                                                <Link href={`/petugas/tiket/${b.tiket.id}`} className={kelasTautanKode}>
-                                                    {b.tiket.nomor}
-                                                </Link>
-                                                <StatusTiketBadge status={b.tiket.status} />
+                                    </>
+                                );
+                                const isiTiket = b.tiket ? (
+                                    <span className="flex flex-col items-start gap-1">
+                                        <Link href={`/petugas/tiket/${b.tiket.id}`} className={kelasTautanKode}>
+                                            {b.tiket.nomor}
+                                        </Link>
+                                        <StatusTiketBadge status={b.tiket.status} />
+                                    </span>
+                                ) : b.terlambatHari !== null ? (
+                                    <Penanda ikon={TriangleAlert} className="border-amber-200 bg-amber-50 text-amber-800">
+                                        Tiket belum dibuat
+                                    </Penanda>
+                                ) : null;
+
+                                return (
+                                    <Baris
+                                        key={b.id}
+                                        id={`jadwal-${b.id}`}
+                                        className={cn('transition-colors duration-700', disorot === b.id && 'bg-brand-pudar')}
+                                    >
+                                        <Td className="max-sm:align-top">
+                                            <Link href={`/petugas/inventaris/${b.asetId}`} className={cn(kelasTautanKode, 'whitespace-nowrap')}>
+                                                {b.asetKode}
+                                            </Link>
+                                            <span className="block text-sm text-gray-500 sm:whitespace-nowrap">{b.asetNama}</span>
+                                            <span className="block text-sm text-gray-700 sm:hidden">{b.unit ?? 'Tanpa unit'}</span>
+                                        </Td>
+                                        <Td className="hidden whitespace-nowrap sm:table-cell">{b.unit ?? <span className="text-gray-500">Tanpa unit</span>}</Td>
+                                        <Td className="text-gray-800 max-sm:w-full max-sm:align-top sm:min-w-56">
+                                            {b.kegiatan}
+                                            <div className="mt-1.5 flex flex-col items-start gap-1.5 sm:hidden">
+                                                <div>
+                                                    <span className="block text-sm text-gray-500">Jatuh tempo</span>
+                                                    {isiTempo}
+                                                    <span className="block text-sm text-gray-500">tiap {b.interval} hari</span>
+                                                </div>
+                                                {isiTiket}
+                                            </div>
+                                        </Td>
+                                        <Td className="hidden whitespace-nowrap sm:table-cell">{isiTempo}</Td>
+                                        <Td className="hidden whitespace-nowrap sm:table-cell">{b.interval} hari</Td>
+                                        <Td className="hidden whitespace-nowrap sm:table-cell">{isiTiket ?? <span className="text-gray-500">–</span>}</Td>
+                                        <Td className="text-right whitespace-nowrap max-sm:px-1 max-sm:align-top">
+                                            <span className="inline-flex items-center gap-1">
+                                                <TautanTombol href={`/petugas/pemeliharaan/jadwal/${b.id}/ubah`} varian="teks" ukuran="sm" className="px-2 max-sm:hidden">
+                                                    Ubah jadwal
+                                                </TautanTombol>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Aksi lain untuk ${b.asetKode}`}
+                                                            className="tinggi-kontrol-kecil flex w-11 cursor-pointer items-center justify-center rounded-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900 sm:w-8"
+                                                        >
+                                                            <MoreHorizontal className="size-4" aria-hidden="true" />
+                                                        </button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" className="bg-white">
+                                                        <DropdownMenuItem asChild className="min-h-11 cursor-pointer sm:hidden">
+                                                            <Link href={`/petugas/pemeliharaan/jadwal/${b.id}/ubah`}>Ubah jadwal</Link>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onSelect={() => setAkanDihentikan(b)} className="cursor-pointer text-red-700 focus:text-red-800 max-sm:min-h-11">
+                                                            Hentikan jadwal…
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
                                             </span>
-                                        ) : terlewat ? (
-                                            <Penanda ikon={TriangleAlert} className="border-amber-200 bg-amber-50 text-amber-800">
-                                                Tiket belum dibuat
-                                            </Penanda>
-                                        ) : (
-                                            <span className="text-gray-500">–</span>
-                                        )}
-                                    </Td>
-                                    <Td className="text-right whitespace-nowrap">
-                                        <span className="inline-flex items-center gap-1">
-                                            <TautanTombol href={`/petugas/pemeliharaan/jadwal/${b.id}/ubah`} varian="teks" ukuran="sm" className="px-2">
-                                                Ubah jadwal
-                                            </TautanTombol>
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <button
-                                                        type="button"
-                                                        aria-label={`Aksi lain untuk ${b.asetKode}`}
-                                                        className="tinggi-kontrol-kecil flex w-11 cursor-pointer items-center justify-center rounded-sm text-gray-500 hover:bg-gray-100 hover:text-gray-900 sm:w-8"
-                                                    >
-                                                        <MoreHorizontal className="size-4" aria-hidden="true" />
-                                                    </button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end" className="bg-white">
-                                                    <DropdownMenuItem onSelect={() => setAkanDihentikan(b)} className="cursor-pointer text-red-700 focus:text-red-800">
-                                                        Hentikan jadwal…
-                                                    </DropdownMenuItem>
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </span>
-                                    </Td>
-                                </Baris>
-                            ))}
+                                        </Td>
+                                    </Baris>
+                                );
+                            })}
                         </IsiTabel>
                     );
                 })}
@@ -328,10 +383,11 @@ function FormCatatPemeliharaan({ daftarAset, hariIni }: { daftarAset: AsetPiliha
 function TabRiwayat({ riwayat, filter, daftarUnit, kategoriAset, daftarAset, hariIni }: Pick<Props, 'riwayat' | 'filter' | 'daftarUnit' | 'kategoriAset' | 'daftarAset' | 'hariIni'>) {
     const terapkan = (ubah: Partial<Filter>) => {
         const nilai = { ...filter, ...ubah, tab: 'riwayat' };
-        const params = Object.fromEntries(Object.entries(nilai).filter(([, v]) => v !== '' && v !== null));
+        const params = Object.fromEntries(Object.entries(nilai).filter(([k, v]) => v !== '' && v !== null && (k !== 'arah' || nilai.urut)));
         router.get('/petugas/pemeliharaan', params, { preserveState: true, preserveScroll: true, replace: true });
     };
 
+    const kepalaUrut = { urutan: { urut: filter.urut, arah: filter.arah }, onUrut: terapkan };
     const adaSaringan = !!(filter.dari || filter.sampai || filter.unit || filter.kategori);
     const hapusSaringan = () => router.get('/petugas/pemeliharaan', { tab: 'riwayat' }, { preserveScroll: true, replace: true });
 
@@ -386,11 +442,21 @@ function TabRiwayat({ riwayat, filter, daftarUnit, kategoriAset, daftarAset, har
                     ) : (
                         <Tabel>
                             <KepalaTabel>
-                                <Th>Tanggal</Th>
-                                <Th>Aset</Th>
-                                <Th className="hidden md:table-cell">Unit</Th>
-                                <Th>Kegiatan</Th>
-                                <Th className="hidden sm:table-cell">Petugas</Th>
+                                <ThUrut kolom="tanggal" arahAwal="turun" {...kepalaUrut}>
+                                    Tanggal
+                                </ThUrut>
+                                <ThUrut kolom="aset" {...kepalaUrut}>
+                                    Aset
+                                </ThUrut>
+                                <ThUrut kolom="unit" className="hidden md:table-cell" {...kepalaUrut}>
+                                    Unit
+                                </ThUrut>
+                                <ThUrut kolom="kegiatan" {...kepalaUrut}>
+                                    Kegiatan
+                                </ThUrut>
+                                <ThUrut kolom="petugas" className="hidden sm:table-cell" {...kepalaUrut}>
+                                    Petugas
+                                </ThUrut>
                             </KepalaTabel>
                             <IsiTabel>
                                 {riwayat.data.map((r) => (

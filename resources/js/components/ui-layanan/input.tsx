@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 type VarianInput = 'isian' | 'saring';
 
 const kelasDasar =
-    'rounded-sm border border-gray-300 bg-white px-3 text-gray-800 transition-colors placeholder:text-gray-400 hover:border-gray-400 focus:border-brand aria-invalid:border-red-600 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
+    'rounded-sm border border-gray-300 bg-white px-3 text-gray-800 transition-colors placeholder:text-gray-500 hover:border-gray-400 focus:border-brand aria-invalid:border-red-600 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500';
 
 export function kelasInput(varian: VarianInput = 'isian', className?: string) {
     return cn(kelasDasar, 'tinggi-kontrol', varian === 'isian' && 'w-full', className);

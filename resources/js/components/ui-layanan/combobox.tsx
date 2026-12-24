@@ -105,7 +105,13 @@ export default function Combobox({ id, opsi, nilai = null, onChange = () => {}, 
             <ChevronDown className="absolute text-gray-400 -translate-y-1/2 pointer-events-none top-1/2 right-2.5 size-4" aria-hidden="true" />
 
             {tampilkanDaftar && (
-                <ul id={idDaftar} role="listbox" className="absolute z-20 w-full p-1 mt-1 overflow-y-auto bg-white border border-gray-200 rounded-md shadow-md max-h-64">
+                // tabIndex: tanpa ini daftar yang bisa digulir ikut mendapat fokus Tab.
+                <ul
+                    id={idDaftar}
+                    role="listbox"
+                    tabIndex={-1}
+                    className="absolute z-20 w-full p-1 mt-1 overflow-y-auto bg-white border border-gray-200 rounded-md shadow-md max-h-64"
+                >
                     {cocok.length === 0 && <li className="px-2.5 py-1.5 text-gray-500">{kosong}</li>}
                     {cocok.map((o, i) => (
                         <li
@@ -119,7 +125,7 @@ export default function Combobox({ id, opsi, nilai = null, onChange = () => {}, 
                             className={`cursor-pointer rounded-sm px-2.5 py-1.5 ${i === sorot ? 'bg-gray-100' : ''} ${(bebas ? o.label === teks : o.id === nilai) ? 'font-semibold text-gray-900' : 'text-gray-800'}`}
                         >
                             {o.label}
-                            {o.keterangan && <span className="block text-sm font-normal text-gray-500">{o.keterangan}</span>}
+                            {o.keterangan && <span className="block text-sm font-normal text-gray-600">{o.keterangan}</span>}
                         </li>
                     ))}
                 </ul>
